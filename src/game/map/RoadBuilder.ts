@@ -693,8 +693,10 @@ roughnessFactor = mix(roughnessFactor, 0.08, nigPuddle);`,
       if (lane) acc.laneGeos.push(lane);
       const half = width / 2;
       const edgeW = 0.12;
-      const leftE = buildOffsetRibbonGeometry(cleaned, -(half - edgeW * 0.6), edgeW, ROAD_Y_BIAS + 0.02);
-      const rightE = buildOffsetRibbonGeometry(cleaned, half - edgeW * 0.6, edgeW, ROAD_Y_BIAS + 0.02);
+      // v1.5.0a: edge paint follows the 1.5 m shoulder (same as terrain carve)
+      const shoulder = Math.max(0.1, spec.shoulder[0], spec.shoulder[1]);
+      const leftE = buildOffsetRibbonGeometry(cleaned, -(half + shoulder - edgeW * 0.6), edgeW, ROAD_Y_BIAS + 0.02);
+      const rightE = buildOffsetRibbonGeometry(cleaned, half + shoulder - edgeW * 0.6, edgeW, ROAD_Y_BIAS + 0.02);
       if (leftE) acc.edgeGeos.push(leftE);
       if (rightE) acc.edgeGeos.push(rightE);
     }
