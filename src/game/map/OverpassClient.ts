@@ -361,7 +361,8 @@ export class OverpassClient {
 
       const query = buildQuery(south, west, north, east);
       const res = await this.runWaves(query, (d) => parseTile(d), expectGen, `tile:${key}`, budgetMs);
-      if (!res.partial) {
+      // Do not cache empty tiles or errors
+      if (!res.partial && res.parsed.ways.length > 0) {
         this.memoryCache.set(key, res.parsed);
         this.trimCache();
       }
