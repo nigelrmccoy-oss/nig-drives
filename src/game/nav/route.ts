@@ -14,6 +14,10 @@ export interface RouteProgress {
   remainingM: number;
 }
 
+export function clearRoute(): void {
+  nav.active = false;
+}
+
 export function routeProgress(x: number, z: number): RouteProgress | null {
   if (!nav.active) return null;
 

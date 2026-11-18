@@ -25,6 +25,7 @@ import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
 import { QUALITY, loadQualityLevel, saveQualityLevel, type QualityLevel, type QualitySettings } from './visuals/Quality';
 import { TextureLibrary } from './visuals/TextureLibrary';
 import { Splash } from './visuals/Splash';
+import { routeProgress, clearRoute } from './nav/route';
 
 /** v1.3.4: seconds in water before the car is put back on the last dry road point. */
 const WATER_RESET_S = 2.2;
@@ -78,6 +79,8 @@ export class Game {
   private fpsFrames = 0;
   private fpsAcc = 0;
   private fps = 0;
+  private offRouteFor = 0;
+  private lastRerouteAt = 0;
   constructor(parent: HTMLElement) {
     this.quality = QUALITY[loadQualityLevel()];
     // SMAA in PostFX does the anti-aliasing (the composer renders off-screen)
@@ -576,6 +579,28 @@ export class Game {
     const navHit = this.tiles.roadIndex.nearest(this.vehicle.position.x, this.vehicle.position.z, 12);
     const street = navHit ? (navHit.line.name ?? navHit.line.ref ?? '') : '';
     this.hud.setNav(this.vehicle.getCompassHeading(), street);
+    const prog = routeProgress(this.vehicle.position.x, this.vehicle.position.z);
+    if (prog === null) {
+      this.hud.clearGuidance();
+    } else {
+      this.hud.setGuidance(prog.nextText, prog.distToNextM, prog.remainingM, prog.remainingM / Math.max(5, this.vehicle.speed));
+      if (prog.offRouteM > 40) {
+        this.offRouteFor += dt;
+      } else {
+        this.offRouteFor = 0;
+      }
+      if (this.offRouteFor > 5 && performance.now() - this.lastRerouteAt > 10_000) {
+        this.lastRerouteAt = performance.now();
+        this.offRouteFor = 0;
+        this.hud.setStatus('Rerouting…');
+        clearRoute();
+      }
+      if (prog.remainingM < 15) {
+        clearRoute();
+        this.hud.clearGuidance();
+        this.hud.setStatus('Arrived');
+      }
+    }
     this.hud.setAssists(this.vehicle.getAssistFlags());
     this.hud.setTyreTemps(v.sim.wheels.map((w) => w.tempC), COMPOUNDS[v.compoundId as keyof typeof COMPOUNDS]?.label ?? v.compoundId, loadSettings().units.temp);
     this.hud.setSurface(surface.label, surface.grip);
