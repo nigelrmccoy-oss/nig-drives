@@ -48,6 +48,8 @@ export class HUD {
   private telemCoolant: HTMLElement;
   private rpmBar: HTMLElement;
   private pauseBanner: HTMLElement;
+  private turnEl: HTMLElement;
+  private turnTimer = 0;
   private onWeatherClick?: () => void;
   private onTimeClick?: () => void;
   private onAssistsChange?: (a: AssistPrefs) => void;
@@ -123,6 +125,7 @@ export class HUD {
         <div class="status-toast" id="hud-status">Loading map…</div>
       </div>
       <div class="pause-banner" id="hud-paused" hidden>PAUSED</div>
+      <div class="turn-sign" id="hud-turn" hidden style="position:fixed;top:18%;left:50%;transform:translateX(-50%);padding:10px 22px;background:#1d5e2e;color:#fff;border:3px solid #fff;border-radius:6px;font:bold 26px system-ui,sans-serif"></div>
       <div class="fps-counter" id="hud-fps">— FPS</div>
       <div class="osm-badge">© OpenStreetMap · Overpass · NRCan HRDEM (OGL-Canada) · Terrarium DEM (AWS) · textures CC0 Poly Haven · ambientCG<span id="hud-sat-attr"></span> · v1.6.0</div>
     `;
@@ -148,6 +151,7 @@ export class HUD {
     this.telemCoolant = this.root.querySelector('#telem-coolant')!;
     this.rpmBar = this.root.querySelector('#rpm-fill')!;
     this.pauseBanner = this.root.querySelector('#hud-paused')!;
+    this.turnEl = this.root.querySelector('#hud-turn')!;
     this.fpsEl = this.root.querySelector('#hud-fps')!;
 
     this.telemPower = this.root.querySelector('#telem-power')!;
@@ -308,6 +312,19 @@ export class HUD {
 
   clearGuidance(): void {
     this.guideEl.hidden = true;
+  }
+
+  showTurnSign(street: string): void {
+    if (this.turnTimer) {
+      clearTimeout(this.turnTimer);
+      this.turnTimer = 0;
+    }
+    this.turnEl.textContent = street;
+    this.turnEl.hidden = false;
+    this.turnTimer = window.setTimeout(() => {
+      this.turnEl.hidden = true;
+      this.turnTimer = 0;
+    }, 3000);
   }
 
   /** Lights flash while an assist is working; stability control has its own (STM) light. */
