@@ -572,6 +572,9 @@ export class Game {
     this.engineSound.update(this.vehicle);
 
     this.hud.setSpeed(this.vehicle.getSpeedKmh());
+    const navHit = this.tiles.roadIndex.nearest(this.vehicle.position.x, this.vehicle.position.z, 12);
+    const street = navHit ? (navHit.line.name ?? navHit.line.ref ?? '') : '';
+    this.hud.setNav(this.vehicle.getCompassHeading(), street);
     this.hud.setAssists(this.vehicle.getAssistFlags());
     this.hud.setTyreTemps(v.sim.wheels.map((w) => w.tempC), COMPOUNDS[v.compoundId as keyof typeof COMPOUNDS]?.label ?? v.compoundId, loadSettings().units.temp);
     this.hud.setSurface(surface.label, surface.grip);
