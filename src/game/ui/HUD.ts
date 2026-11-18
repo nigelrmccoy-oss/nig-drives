@@ -59,6 +59,7 @@ export class HUD {
   private telemRegen: HTMLElement;
   private telemBattery: HTMLElement;
   private navEl: HTMLElement;
+  private guideEl: HTMLElement;
 
   constructor(parent: HTMLElement) {
     this.root = document.createElement('div');
@@ -109,6 +110,7 @@ export class HUD {
           <div class="speedo-value" id="hud-speed">0</div>
           <div class="speedo-unit">km/h</div>
           <div class="speedo-nav" id="hud-nav" style="font-size:12px;opacity:.85;white-space:nowrap"></div>
+          <div class="speedo-guide" id="hud-guide" style="font-size:12px;max-width:260px;white-space:normal" hidden></div>
         </div>
       </div>
       <div class="hud-bottom">
@@ -152,6 +154,7 @@ export class HUD {
     this.telemRegen = this.root.querySelector('#telem-regen')!;
     this.telemBattery = this.root.querySelector('#telem-battery')!;
     this.navEl = this.root.querySelector('#hud-nav')!;
+    this.guideEl = this.root.querySelector('#hud-guide')!;
     this.assistPanel = this.root.querySelector('#hud-assist-panel')!;
     this.assistBtn = this.root.querySelector('#hud-assists')!;
     this.lights = {
@@ -295,6 +298,16 @@ export class HUD {
   setNav(compassRad: number, street: string): void {
     const heading = headingText(compassRad);
     this.navEl.textContent = street ? `${heading} · ${street}` : heading;
+  }
+
+  setGuidance(text: string, distToNextM: number, remainingM: number, etaS: number): void {
+    const fmt = (m: number) => m < 1000 ? `${m} m` : `${(m / 1000).toFixed(1)} km`;
+    this.guideEl.textContent = `${text} in ${fmt(distToNextM)} · ${fmt(remainingM)} left · ETA ${Math.round(etaS / 60)} min`;
+    this.guideEl.hidden = false;
+  }
+
+  clearGuidance(): void {
+    this.guideEl.hidden = true;
   }
 
   /** Lights flash while an assist is working; stability control has its own (STM) light. */
