@@ -499,6 +499,7 @@ export class Game {
       this.applyAssists({ abs: !anyOn, tcs: !anyOn, stability: !anyOn });
     }
     if (this.input.consumeTelemetryPlus()) this.telemetryPlus.toggle();
+    if (this.input.consumeMapToggle()) this.minimap.toggle();
 
     const v = this.vehicle;
     const surface = this.tiles.sampleSurface(v.position.x, v.position.z, v.position.y);
