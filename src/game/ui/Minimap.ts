@@ -153,6 +153,7 @@ export class Minimap {
     pz: number,
     /** Compass bearing in radians (0 = north, clockwise). */
     heading: number,
+    route?: { x: number; z: number }[],
   ): void {
     const s = this.canvas.width;
     const range = this.expanded ? this.expandedRange : this.range;
@@ -197,6 +198,26 @@ export class Minimap {
       ctx.beginPath();
       let started = false;
       for (const p of pts) {
+        const sx = toSx(p.x);
+        const sy = toSy(p.z);
+        if (sx < -20 || sy < -20 || sx > s + 20 || sy > s + 20) {
+          started = false;
+          continue;
+        }
+        if (!started) {
+          ctx.moveTo(sx, sy);
+          started = true;
+        } else ctx.lineTo(sx, sy);
+      }
+      ctx.stroke();
+    }
+
+    if (route && route.length >= 2) {
+      ctx.strokeStyle = 'rgba(90, 212, 255, 0.95)';
+      ctx.lineWidth = this.expanded ? 4 : 3;
+      ctx.beginPath();
+      let started = false;
+      for (const p of route) {
         const sx = toSx(p.x);
         const sy = toSy(p.z);
         if (sx < -20 || sy < -20 || sx > s + 20 || sy > s + 20) {
