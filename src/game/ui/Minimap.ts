@@ -160,6 +160,24 @@ export class Minimap {
       ctx.stroke();
     }
 
+    if (this.expanded) {
+      const drawn = new Set<string>();
+      ctx.font = '11px system-ui, sans-serif';
+      ctx.fillStyle = 'rgba(235, 230, 215, 0.9)';
+      let count = 0;
+      for (const line of lines) {
+        const name = line.name ?? line.ref;
+        if (!name || drawn.has(name)) continue;
+        const mid = line.points[Math.floor(line.points.length / 2)];
+        const sx = toSx(mid.x);
+        const sy = toSy(mid.z);
+        if (sx < -20 || sy < -20 || sx > s + 20 || sy > s + 20) continue;
+        ctx.fillText(name, sx + 3, sy - 3);
+        drawn.add(name);
+        if (++count >= 60) break;
+      }
+    }
+
     const cx = s / 2;
     const cy = s / 2;
     ctx.save();
