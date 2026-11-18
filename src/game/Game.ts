@@ -84,6 +84,7 @@ export class Game {
   private signStreet = '';
   private candStreet = '';
   private candFor = 0;
+  private hintAcc = 0;
   constructor(parent: HTMLElement) {
     this.quality = QUALITY[loadQualityLevel()];
     // SMAA in PostFX does the anti-aliasing (the composer renders off-screen)
@@ -622,6 +623,28 @@ export class Game {
     this.hud.setTyreTemps(v.sim.wheels.map((w) => w.tempC), COMPOUNDS[v.compoundId as keyof typeof COMPOUNDS]?.label ?? v.compoundId, loadSettings().units.temp);
     this.hud.setSurface(surface.label, surface.grip);
     this.hud.setTime(this.env.getTimeLabel(), this.env.timePaused, this.env.getDayLengthMinutes());
+    this.hintAcc += dt;
+    if (this.hintAcc >= 0.25) {
+      this.hintAcc = 0;
+      const c = this.vehicle.getCompassHeading();
+      const forwardX = Math.sin(c);
+      const forwardZ = -Math.cos(c);
+      const rightX = Math.cos(c);
+      const rightZ = Math.sin(c);
+      const aheadX = v.position.x + forwardX * 30;
+      const aheadZ = v.position.z + forwardZ * 30;
+      const leftX = aheadX + rightX * 15;
+      const leftZ = aheadZ + rightZ * 15;
+      const rightX2 = aheadX - rightX * 15;
+      const rightZ2 = aheadZ - rightZ * 15;
+      const leftHit = this.tiles.roadIndex.nearest(leftX, leftZ, 8);
+      const rightHit = this.tiles.roadIndex.nearest(rightX2, rightZ2, 8);
+      const leftName = leftHit ? (leftHit.line.name ?? leftHit.line.ref ?? '') : '';
+      const rightName = rightHit ? (rightHit.line.name ?? rightHit.line.ref ?? '') : '';
+      if (leftName !== this.signStreet && rightName !== this.signStreet) {
+        this.hud.setSideHints(leftName, rightName);
+      }
+    }
     const showBoost =
       this.vehicle.spec.id.includes('tdi') || this.vehicle.spec.id.includes('vr6');
     this.hud.setTelemetry({
