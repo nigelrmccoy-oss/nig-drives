@@ -81,6 +81,9 @@ export class Game {
   private fps = 0;
   private offRouteFor = 0;
   private lastRerouteAt = 0;
+  private signStreet = '';
+  private candStreet = '';
+  private candFor = 0;
   constructor(parent: HTMLElement) {
     this.quality = QUALITY[loadQualityLevel()];
     // SMAA in PostFX does the anti-aliasing (the composer renders off-screen)
@@ -578,6 +581,20 @@ export class Game {
     this.hud.setSpeed(this.vehicle.getSpeedKmh());
     const navHit = this.tiles.roadIndex.nearest(this.vehicle.position.x, this.vehicle.position.z, 12);
     const street = navHit ? (navHit.line.name ?? navHit.line.ref ?? '') : '';
+    if (street && street !== this.signStreet) {
+      if (street === this.candStreet) {
+        this.candFor += dt;
+      } else {
+        this.candStreet = street;
+        this.candFor = 0;
+      }
+      if (this.candFor >= 1 && this.signStreet) {
+        this.hud.showTurnSign(street);
+        this.signStreet = street;
+      }
+    } else if (street === this.signStreet) {
+      this.candFor = 0;
+    }
     this.hud.setNav(this.vehicle.getCompassHeading(), street);
     const prog = routeProgress(this.vehicle.position.x, this.vehicle.position.z);
     if (prog === null) {
