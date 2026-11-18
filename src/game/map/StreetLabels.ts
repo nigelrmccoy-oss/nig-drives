@@ -38,6 +38,7 @@ export class StreetLabels {
   readonly group = new THREE.Group();
   private sprites: THREE.Sprite[] = [];
   private pool: THREE.Sprite[] = [];
+  private live = new Map<string, THREE.Sprite>();
   private refreshAcc = 0;
   /** Sign-post height above road (m) — near curb, not floaty billboards. */
   private readonly labelClearance = 1.35;
@@ -60,6 +61,13 @@ export class StreetLabels {
       const mat = s.material as THREE.SpriteMaterial;
       const target = (s.userData.fadeTarget as number | undefined) ?? mat.opacity;
       mat.opacity += (target - mat.opacity) * Math.min(1, dt * 5);
+      // Remove faded-out sprites
+      if (mat.opacity < 0.02 && !this.live.has(s.userData.key as string)) {
+        this.group.remove(s);
+        s.userData.placed = false;
+        this.pool.push(s);
+        this.sprites = Array.from(this.live.values());
+      }
     }
     if (this.refreshAcc < 0.5) return;
     this.refreshAcc = 0;
@@ -135,64 +143,75 @@ export class StreetLabels {
       picked.push(c);
     }
 
-    while (this.sprites.length > picked.length) {
-      const s = this.sprites.pop()!;
-      this.group.remove(s);
-      s.userData.placed = false;
-      this.pool.push(s);
-    }
-    while (this.sprites.length < picked.length) {
-      const s = this.pool.pop() ?? makeLabelSprite(' ');
-      this.group.add(s);
-      this.sprites.push(s);
-    }
-
-    for (let i = 0; i < picked.length; i++) {
-      const c = picked[i];
-      const s = this.sprites[i];
-      // Keep at road sign height — do not lift to eye level (floaty windshield occluders)
-      const ty = c.y;
-      if (s.userData.placed) {
-        s.position.x += (c.x - s.position.x) * 0.4;
-        s.position.y += (ty - s.position.y) * 0.4;
-        s.position.z += (c.z - s.position.z) * 0.4;
-      } else {
-        s.position.set(c.x, ty, c.z);
-        s.userData.placed = true;
-      }
-      const prev = s.userData.labelText as string | undefined;
-      if (prev !== c.text) {
-        updateSpriteText(s, c.text);
-        s.userData.labelText = c.text;
-      }
-      const dist = Math.sqrt(c.d);
-      let fade = distFade(dist);
-
-      // Soft view-cone: only strong attenuation when nearly dead-ahead AND close
-      if (cam && fade > 0) {
-        const dx = c.x - cam.x;
-        const dz = c.z - cam.z;
-        const len = Math.hypot(dx, dz) || 1;
-        const nx = dx / len;
-        const nz = dz / len;
-        const fl = Math.hypot(cam.fx, cam.fz) || 1;
-        const fxx = cam.fx / fl;
-        const fzz = cam.fz / fl;
-        const facing = nx * fxx + nz * fzz; // 1 = straight ahead
-        if (facing > 0.85 && dist < 38) {
-          const cone = (facing - 0.85) / 0.15; // 0..1
-          const near = 1 - Math.min(1, Math.max(0, (dist - 12) / 26));
-          fade *= 1 - cone * near * 0.55;
+    // Build stable keys and update live map
+    for (const c of picked) {
+      const key = c.text + '|' + Math.round(c.x / 20) + '|' + Math.round(c.z / 20);
+      const existing = this.live.get(key);
+      if (existing) {
+        // Keep existing sprite in place; only update fade target
+        const dist = Math.sqrt(c.d);
+        let fade = distFade(dist);
+        if (cam && fade > 0) {
+          const dx = c.x - cam.x;
+          const dz = c.z - cam.z;
+          const len = Math.hypot(dx, dz) || 1;
+          const nx = dx / len;
+          const nz = dz / len;
+          const fl = Math.hypot(cam.fx, cam.fz) || 1;
+          const fxx = cam.fx / fl;
+          const fzz = cam.fz / fl;
+          const facing = nx * fxx + nz * fzz;
+          if (facing > 0.85 && dist < 38) {
+            const cone = (facing - 0.85) / 0.15;
+            const near = 1 - Math.min(1, Math.max(0, (dist - 12) / 26));
+            fade *= 1 - cone * near * 0.55;
+          }
         }
+        existing.userData.fadeTarget = Math.max(0, Math.min(0.82, 0.18 + fade * 0.62));
+      } else {
+        // New label: create sprite, position it, set text and fade in
+        const s = this.pool.pop() ?? makeLabelSprite(' ');
+        s.userData.key = key;
+        s.userData.placed = true;
+        s.userData.labelText = c.text;
+        s.position.set(c.x, c.y, c.z);
+        updateSpriteText(s, c.text);
+        this.group.add(s);
+        this.live.set(key, s);
+        const dist = Math.sqrt(c.d);
+        let fade = distFade(dist);
+        if (cam && fade > 0) {
+          const dx = c.x - cam.x;
+          const dz = c.z - cam.z;
+          const len = Math.hypot(dx, dz) || 1;
+          const nx = dx / len;
+          const nz = dz / len;
+          const fl = Math.hypot(cam.fx, cam.fz) || 1;
+          const fxx = cam.fx / fl;
+          const fzz = cam.fz / fl;
+          const facing = nx * fxx + nz * fzz;
+          if (facing > 0.85 && dist < 38) {
+            const cone = (facing - 0.85) / 0.15;
+            const near = 1 - Math.min(1, Math.max(0, (dist - 12) / 26));
+            fade *= 1 - cone * near * 0.55;
+          }
+        }
+        s.userData.fadeTarget = Math.max(0, Math.min(0.82, 0.18 + fade * 0.62));
+        const sc = 3.15 + Math.min(3.6, c.text.length * 0.13);
+        s.scale.set(sc, sc * 0.27, 1);
       }
-
-      // Readable mid-range without dominating the frame
-      s.userData.fadeTarget = Math.max(0, Math.min(0.82, 0.18 + fade * 0.62));
-      // Compact world scale (~60% of 1.3.1b — still larger than 1.3.1c's near-invisible pins)
-      const sc = 3.15 + Math.min(3.6, c.text.length * 0.13);
-      s.scale.set(sc, sc * 0.27, 1);
-      void py;
     }
+
+    // Mark removed labels for fade-out
+    for (const [key, s] of this.live) {
+      if (!picked.some((c) => c.text + '|' + Math.round(c.x / 20) + '|' + Math.round(c.z / 20) === key)) {
+        s.userData.fadeTarget = 0;
+      }
+    }
+
+    // Update sprites array from live map
+    this.sprites = Array.from(this.live.values());
+    void py;
   }
 
   dispose(): void {
@@ -203,6 +222,7 @@ export class StreetLabels {
     }
     this.sprites = [];
     this.pool = [];
+    this.live.clear();
     this.group.clear();
   }
 }
