@@ -112,6 +112,8 @@ export interface GlobalSettings {
   audio: { master: number; engine: number; ui: number };
   tutorialDone: boolean;
   lastCityId?: string;
+  /** v1.6: nav home (start point option). */
+  home?: { lat: number; lon: number; label: string };
   /** Keyboard rebinds (action → primary KeyboardEvent.code). */
   bindings?: Record<string, string>;
   /** v1.5.0c: gamepad rebinds (PadAction → PadInput or null = unbound). Validated on read; see input/padBindings.ts. */
