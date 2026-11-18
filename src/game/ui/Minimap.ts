@@ -13,7 +13,7 @@ export class Minimap {
   /** Keep expanded map as a corner overlay so most of the 3D view stays visible. */
   private expandedSize = 220;
   private range = 160;
-  private expandedRange = 320;
+  private expandedRange = 1200;
   private onKey: (e: KeyboardEvent) => void;
 
   constructor(parent: HTMLElement) {
@@ -58,6 +58,18 @@ export class Minimap {
 
   toggle(): void {
     this.expanded = !this.expanded;
+    if (this.expanded) {
+      this.expandedSize = Math.floor(Math.min(window.innerWidth, window.innerHeight) * 0.9);
+      this.root.style.position = 'fixed';
+      this.root.style.left = '50%';
+      this.root.style.top = '50%';
+      this.root.style.right = 'auto';
+      this.root.style.bottom = 'auto';
+      this.root.style.transform = 'translate(-50%, -50%)';
+      this.root.style.zIndex = '50';
+    } else {
+      this.root.style.cssText = '';
+    }
     this.root.classList.toggle('expanded', this.expanded);
     const s = this.expanded ? this.expandedSize : this.size;
     this.canvas.width = s;
