@@ -28,6 +28,7 @@ import { loadSettings, saveSettings } from '../save/settings';
 import type { CompoundId } from '../save/types';
 import { carBuildFromGarage, type CarBuild } from '../tuning/CarBuild';
 import { COMPOUND_ORDER, COMPOUNDS } from '../tuning/compounds';
+import { geocode, hasTomTomKey } from '../nav/tomtom';
 
 export interface StartSelection {
   vehicle: VehicleId;
@@ -241,6 +242,7 @@ export class StartMenu {
         </div>
         <div class="input-row">
           <input type="text" id="home-input" placeholder="Home address" value="${loadSettings().home?.label ?? ''}" ${this.startMode !== 'home' ? 'disabled' : ''}>
+          <button type="button" id="home-save" ${this.startMode !== 'home' ? 'disabled' : ''}>Save home</button>
         </div>
         <div class="input-row">
           <input type="text" id="dest-input" placeholder="Destination address (optional)">
@@ -373,6 +375,33 @@ export class StartMenu {
         startMode: this.startMode,
         destQuery: destInput.value.trim() || undefined,
       });
+    });
+
+    this.root.querySelector('#home-save')?.addEventListener('click', async () => {
+      const input = this.root.querySelector('#home-input') as HTMLInputElement;
+      const text = input.value.trim();
+      if (!text) return;
+
+      const btn = this.root.querySelector('#home-save') as HTMLButtonElement;
+      if (!hasTomTomKey()) {
+        btn.title = 'Needs VITE_TOMTOM_API_KEY in .env.local';
+        return;
+      }
+
+      try {
+        const hits = await geocode(text);
+        if (hits.length === 0) {
+          btn.title = 'Address not found';
+          return;
+        }
+        const hit = hits[0];
+        saveSettings({ home: { lat: hit.lat, lon: hit.lon, label: hit.label } });
+        input.value = hit.label;
+        (this.root.querySelector('[data-start="home"]') as HTMLButtonElement).removeAttribute('disabled');
+        btn.title = '';
+      } catch {
+        // No crash, no console output
+      }
     });
   }
 
