@@ -14,6 +14,10 @@ export class Minimap {
   private expandedSize = 220;
   private range = 160;
   private expandedRange = 1200;
+  private panX = 0;
+  private panZ = 0;
+  private dragFrom: { x: number; y: number } | null = null;
+  private dragMoved = false;
   private onKey: (e: KeyboardEvent) => void;
 
   constructor(parent: HTMLElement) {
@@ -44,7 +48,50 @@ export class Minimap {
 
     this.root.addEventListener('click', (e) => {
       e.stopPropagation();
+      if (this.dragMoved) {
+        this.dragMoved = false;
+        return;
+      }
       this.toggle();
+    });
+
+    this.canvas.addEventListener('wheel', (e) => {
+      if (!this.expanded) return;
+      e.preventDefault();
+      const factor = e.deltaY > 0 ? 1.25 : 0.8;
+      this.expandedRange = Math.max(200, Math.min(8000, this.expandedRange * factor));
+    });
+
+    let lastX = 0;
+    let lastY = 0;
+    this.canvas.addEventListener('mousedown', (e) => {
+      this.dragFrom = { x: e.clientX, y: e.clientY };
+      this.dragMoved = false;
+      lastX = e.clientX;
+      lastY = e.clientY;
+    });
+
+    this.canvas.addEventListener('mousemove', (e) => {
+      if (!this.dragFrom || !this.expanded) return;
+      const dx = e.clientX - lastX;
+      const dy = e.clientY - lastY;
+      lastX = e.clientX;
+      lastY = e.clientY;
+      const mpp = (this.expandedRange * 2) / this.canvas.width;
+      this.panX -= dx * mpp;
+      this.panZ -= dy * mpp;
+      if (!this.dragMoved && (Math.abs(e.clientX - this.dragFrom.x) > 4 || Math.abs(e.clientY - this.dragFrom.y) > 4)) {
+        this.dragMoved = true;
+      }
+      this.dragFrom = { x: e.clientX, y: e.clientY };
+    });
+
+    this.canvas.addEventListener('mouseup', () => {
+      this.dragFrom = null;
+    });
+
+    this.canvas.addEventListener('mouseleave', () => {
+      this.dragFrom = null;
     });
 
     this.onKey = (e: KeyboardEvent) => {
@@ -69,6 +116,8 @@ export class Minimap {
       this.root.style.zIndex = '50';
     } else {
       this.root.style.cssText = '';
+      this.panX = 0;
+      this.panZ = 0;
     }
     this.root.classList.toggle('expanded', this.expanded);
     const s = this.expanded ? this.expandedSize : this.size;
@@ -118,9 +167,11 @@ export class Minimap {
     ctx.strokeRect(1, 1, s - 2, s - 2);
 
     const scale = s / (range * 2);
-    const toSx = (x: number) => (x - px) * scale + s / 2;
+    const mapCx = this.expanded ? px + this.panX : px;
+    const mapCy = this.expanded ? pz + this.panZ : pz;
+    const toSx = (x: number) => (x - mapCx) * scale + s / 2;
     // World is X east / Z south (v1.3.2), so north-up maps +Z straight down the canvas
-    const toSy = (z: number) => (z - pz) * scale + s / 2;
+    const toSy = (z: number) => (z - mapCy) * scale + s / 2;
 
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
@@ -178,10 +229,10 @@ export class Minimap {
       }
     }
 
-    const cx = s / 2;
-    const cy = s / 2;
+    const arrowCx = this.expanded ? toSx(px) : s / 2;
+    const arrowCy = this.expanded ? toSy(pz) : s / 2;
     ctx.save();
-    ctx.translate(cx, cy);
+    ctx.translate(arrowCx, arrowCy);
     // heading is a compass bearing; canvas rotation is clockwise-positive
     ctx.rotate(heading);
     ctx.fillStyle = '#5ad4ff';
