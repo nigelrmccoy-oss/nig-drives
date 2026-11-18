@@ -20,6 +20,7 @@ export type InputAction =
   | 'assists'
   | 'telemetry'
   | 'imagery'
+  | 'map'
   | 'pause'
   | 'h1' | 'h2' | 'h3' | 'h4' | 'h5' | 'h6' | 'h_n' | 'h_r';
 
@@ -47,6 +48,7 @@ export const DEFAULT_BINDINGS: Record<InputAction, ActionBinding> = {
   assists: { keys: ['F1'] },
   telemetry: { keys: ['F2'] },
   imagery: { keys: ['KeyI'] },
+  map: { keys: ['KeyM'] },
   pause: { keys: ['Escape'] },
   h1: { keys: ['Digit1', 'Numpad1'] },
   h2: { keys: ['Digit2', 'Numpad2'] },
@@ -99,6 +101,7 @@ export const ACTION_LABELS: Record<InputAction, string> = {
   assists: 'Assists toggle',
   telemetry: 'Telemetry+',
   imagery: 'Satellite ground',
+  map: 'Map (expand)',
   pause: 'Pause / menu',
   h1: 'H-pattern 1',
   h2: 'H-pattern 2',

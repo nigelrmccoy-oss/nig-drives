@@ -26,7 +26,7 @@ import { saveQualityLevel } from '../visuals/Quality';
 const REBINDABLE: InputAction[] = [
   'throttle', 'brake', 'steer_left', 'steer_right', 'handbrake', 'clutch',
   'shift_up', 'shift_down', 'auto_selector', 'camera', 'weather', 'time',
-  'time_pause', 'assists', 'telemetry', 'imagery', 'pause',
+  'time_pause', 'assists', 'telemetry', 'imagery', 'map', 'pause',
 ];
 
 export class OptionsMenu {

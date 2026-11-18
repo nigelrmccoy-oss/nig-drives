@@ -63,6 +63,7 @@ export class Input implements DriverInput {
   private assistToggleQueued = false;
   private telemetryPlusQueued = false;
   private imageryQueued = false;
+  private mapToggleQueued = false;
   private pauseQueued = false;
   private bindings: BindingsMap = bindingsFromSettings(loadSettings().bindings);
 
@@ -110,6 +111,7 @@ export class Input implements DriverInput {
       if (this.bound('assists').includes(k)) this.assistToggleQueued = true;
       if (this.bound('telemetry').includes(k)) this.telemetryPlusQueued = true;
       if (this.bound('imagery').includes(k)) this.imageryQueued = true;
+      if (this.bound('map').includes(k)) this.mapToggleQueued = true;
       if (this.bound('pause').includes(k)) this.pauseQueued = true;
       if (this.bound('h1').includes(k)) this.hGearQueued = 1;
       if (this.bound('h2').includes(k)) this.hGearQueued = 2;
@@ -252,6 +254,12 @@ export class Input implements DriverInput {
   consumeImageryToggle(): boolean {
     const v = this.imageryQueued;
     this.imageryQueued = false;
+    return v;
+  }
+
+  consumeMapToggle(): boolean {
+    const v = this.mapToggleQueued;
+    this.mapToggleQueued = false;
     return v;
   }
 
