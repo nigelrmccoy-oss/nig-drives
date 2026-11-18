@@ -38,6 +38,8 @@ export interface StartSelection {
   assists: AssistPrefs;
   /** v1.5.0b: compiled from the active driver's garage car (tyres/parts/setup). */
   build?: CarBuild;
+  startMode?: 'city' | 'home';
+  destQuery?: string;
 }
 
 const CLASS_VARIANTS: Record<VehicleClass, { ids: VehicleId[]; label: string; first: VehicleId }> = {
@@ -60,6 +62,7 @@ export class StartMenu {
   private quality: QualityLevel = loadQualityLevel();
   private assists: AssistPrefs = loadAssistPrefs();
   private compound: CompoundId = 'all_season';
+  private startMode: 'city' | 'home' = 'city';
   private onStart: (sel: StartSelection) => void;
   onTune: ((id: VehicleId) => void) | null = null;
   onOptions: (() => void) | null = null;
@@ -225,6 +228,24 @@ export class StartMenu {
           ).join('')}
         </div>
 
+        <div class="section-label">Start from</div>
+        <div class="choice-row" id="start-choices">
+          <button type="button" class="choice ${this.startMode === 'city' ? 'selected' : ''}" data-start="city">
+            <strong>City</strong>
+            <span>Start at the city centre</span>
+          </button>
+          <button type="button" class="choice ${this.startMode === 'home' ? 'selected' : ''}" data-start="home" ${loadSettings().home ? '' : 'disabled title="Set a home address first"'}>
+            <strong>Home</strong>
+            <span>Start at your saved home address</span>
+          </button>
+        </div>
+        <div class="input-row">
+          <input type="text" id="home-input" placeholder="Home address" value="${loadSettings().home?.label ?? ''}" ${this.startMode !== 'home' ? 'disabled' : ''}>
+        </div>
+        <div class="input-row">
+          <input type="text" id="dest-input" placeholder="Destination address (optional)">
+        </div>
+
         <div class="menu-actions">
           <button type="button" id="start-btn">Start driving</button>
           <button type="button" id="tune-btn" class="secondary-btn">Tune / upgrades</button>
@@ -341,6 +362,7 @@ export class StartMenu {
     this.root.querySelector('#start-btn')!.addEventListener('click', () => {
       saveSettings({ quality: this.quality, assistsDefault: { ...this.assists }, lastCityId: this.cityId });
       const build = this.persistBuildForVehicle(this.vehicle);
+      const destInput = this.root.querySelector('#dest-input') as HTMLInputElement;
       this.onStart({
         vehicle: this.vehicle,
         cityId: this.cityId,
@@ -348,6 +370,8 @@ export class StartMenu {
         quality: this.quality,
         assists: { ...this.assists },
         build,
+        startMode: this.startMode,
+        destQuery: destInput.value.trim() || undefined,
       });
     });
   }
