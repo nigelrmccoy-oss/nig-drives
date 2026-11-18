@@ -62,6 +62,7 @@ export class HUD {
   private telemBattery: HTMLElement;
   private navEl: HTMLElement;
   private guideEl: HTMLElement;
+  private hintsEl: HTMLElement;
 
   constructor(parent: HTMLElement) {
     this.root = document.createElement('div');
@@ -113,6 +114,7 @@ export class HUD {
           <div class="speedo-unit">km/h</div>
           <div class="speedo-nav" id="hud-nav" style="font-size:12px;opacity:.85;white-space:nowrap"></div>
           <div class="speedo-guide" id="hud-guide" style="font-size:12px;max-width:260px;white-space:normal" hidden></div>
+          <div class="speedo-hints" id="hud-hints" style="font-size:11px;opacity:.8"></div>
         </div>
       </div>
       <div class="hud-bottom">
@@ -159,6 +161,7 @@ export class HUD {
     this.telemBattery = this.root.querySelector('#telem-battery')!;
     this.navEl = this.root.querySelector('#hud-nav')!;
     this.guideEl = this.root.querySelector('#hud-guide')!;
+    this.hintsEl = this.root.querySelector('#hud-hints')!;
     this.assistPanel = this.root.querySelector('#hud-assist-panel')!;
     this.assistBtn = this.root.querySelector('#hud-assists')!;
     this.lights = {
@@ -312,6 +315,13 @@ export class HUD {
 
   clearGuidance(): void {
     this.guideEl.hidden = true;
+  }
+
+  setSideHints(left: string, right: string): void {
+    const parts: string[] = [];
+    if (left) parts.push(`← ${left}`);
+    if (right) parts.push(`${right} →`);
+    this.hintsEl.textContent = parts.join('  ');
   }
 
   showTurnSign(street: string): void {
