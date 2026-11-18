@@ -3,6 +3,12 @@ import { bindingsFromSettings, type InputAction } from '../input/bindings';
 import { WEATHER_LABELS, type WeatherPreset } from '../weather/Environment';
 import { ASSIST_LABELS, type AssistPrefs } from './assistPrefs';
 
+export function headingText(compassRad: number): string {
+  const deg = Math.round((compassRad * 180 / Math.PI + 360) % 360);
+  const dir = ['N','NE','E','SE','S','SW','W','NW'][Math.round(deg / 45) % 8];
+  return `${dir} ${deg}°`;
+}
+
 export interface TelemetryData {
   rpm: number;
   rpmNorm: number;
@@ -52,6 +58,7 @@ export class HUD {
   private telemPower: HTMLElement;
   private telemRegen: HTMLElement;
   private telemBattery: HTMLElement;
+  private navEl: HTMLElement;
 
   constructor(parent: HTMLElement) {
     this.root = document.createElement('div');
@@ -101,6 +108,7 @@ export class HUD {
           <div class="speedo-gear" id="hud-gear">D</div>
           <div class="speedo-value" id="hud-speed">0</div>
           <div class="speedo-unit">km/h</div>
+          <div class="speedo-nav" id="hud-nav" style="font-size:12px;opacity:.85;white-space:nowrap"></div>
         </div>
       </div>
       <div class="hud-bottom">
@@ -143,6 +151,7 @@ export class HUD {
     this.telemPower = this.root.querySelector('#telem-power')!;
     this.telemRegen = this.root.querySelector('#telem-regen')!;
     this.telemBattery = this.root.querySelector('#telem-battery')!;
+    this.navEl = this.root.querySelector('#hud-nav')!;
     this.assistPanel = this.root.querySelector('#hud-assist-panel')!;
     this.assistBtn = this.root.querySelector('#hud-assists')!;
     this.lights = {
@@ -281,6 +290,11 @@ export class HUD {
     this.timeEl.textContent = `Time: ${label}${paused ? ' ⏸ PAUSED' : ''}${day} (T/P)`;
     this.pauseBanner.hidden = !paused;
     this.pauseBanner.classList.toggle('visible', paused);
+  }
+
+  setNav(compassRad: number, street: string): void {
+    const heading = headingText(compassRad);
+    this.navEl.textContent = street ? `${heading} · ${street}` : heading;
   }
 
   /** Lights flash while an assist is working; stability control has its own (STM) light. */
