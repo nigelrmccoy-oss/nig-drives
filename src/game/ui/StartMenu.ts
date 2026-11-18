@@ -245,8 +245,9 @@ export class StartMenu {
           <button type="button" id="home-save" ${this.startMode !== 'home' ? 'disabled' : ''}>Save home</button>
         </div>
         <div class="input-row">
-          <input type="text" id="dest-input" placeholder="Destination address (optional)">
+          <input type="text" id="dest-input" placeholder="Destination address (optional)" list="dest-suggest">
         </div>
+        <datalist id="dest-suggest"></datalist>
 
         <div class="menu-actions">
           <button type="button" id="start-btn">Start driving</button>
@@ -375,6 +376,28 @@ export class StartMenu {
         startMode: this.startMode,
         destQuery: destInput.value.trim() || undefined,
       });
+    });
+
+    const destInput = this.root.querySelector('#dest-input') as HTMLInputElement;
+    let debounceTimer: number | null = null;
+    destInput.addEventListener('input', () => {
+      if (debounceTimer) window.clearTimeout(debounceTimer);
+      debounceTimer = window.setTimeout(async () => {
+        const text = destInput.value.trim();
+        if (text.length < 4 || !hasTomTomKey()) return;
+        try {
+          const hits = await geocode(text);
+          const list = this.root.querySelector('#dest-suggest') as HTMLDataListElement;
+          list.innerHTML = '';
+          for (let i = 0; i < Math.min(5, hits.length); i++) {
+            const opt = document.createElement('option');
+            opt.value = hits[i].label;
+            list.appendChild(opt);
+          }
+        } catch {
+          // ignore errors
+        }
+      }, 400);
     });
 
     this.root.querySelector('#home-save')?.addEventListener('click', async () => {
