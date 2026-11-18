@@ -7,6 +7,8 @@
 import * as THREE from 'three';
 import type { Input } from '../src/game/input/Input';
 import { Vehicle, VEHICLE_SPECS, type VehicleId } from '../src/game/vehicles/Vehicle';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { homedir } from 'node:os';
 
 const FRAME = 1 / 60; // render frame; the vehicle steps itself at 120 Hz inside update()
 const KMH = 1 / 3.6;
@@ -181,6 +183,61 @@ if (process.argv[2] === 'lane') {
       const on = laneChange(id, true, amp);
       const off = laneChange(id, false, amp);
       console.log(`${id.padEnd(13)} steer ${amp}: ESC on beta ${on.beta.toFixed(1)} deg${on.spun ? ' SPUN' : ''} exit ${on.exitKmh.toFixed(0)} | off beta ${off.beta.toFixed(1)} deg${off.spun ? ' SPUN' : ''} exit ${off.exitKmh.toFixed(0)}`);
+    }
+  }
+  process.exit(0);
+}
+
+function holdSpeed(id: VehicleId, targetKmh: number): { hud: number; actual: number } | null {
+  const { v, inp } = makeCar(id);
+  inp.setSteer(0);
+  inp.analog = true;
+  const target = targetKmh * KMH;
+  let t = 0;
+  let warm = 0;
+  while (t < 90) {
+    const err = target - v.speed;
+    inp.setThrottle(Math.min(1, Math.max(0, err * 0.6)));
+    inp.setBrake(v.speed > target + 0.5 ? 0.3 : 0);
+    tick(v, inp);
+    t += FRAME;
+    if (Math.abs(v.speed - target) < 0.3) {
+      warm += FRAME;
+    } else {
+      warm = 0;
+    }
+    if (warm >= 3) break;
+  }
+  if (warm < 3) return null;
+  const startX = v.position.x;
+  const startZ = v.position.z;
+  let hudSum = 0;
+  for (let i = 0; i < 600; i++) {
+    tick(v, inp);
+    hudSum += v.getSpeedKmh();
+  }
+  const hud = hudSum / 600;
+  const actual = Math.hypot(v.position.x - startX, v.position.z - startZ) / 10 * 3.6;
+  return { hud, actual };
+}
+
+if (process.argv[2] === 'speed') {
+  const ids = (process.argv.slice(3).length ? process.argv.slice(3) : Object.keys(VEHICLE_SPECS)) as VehicleId[];
+  const path = homedir() + '/nig-drives-logs/v160/speed-check.tsv';
+  mkdirSync(homedir() + '/nig-drives-logs/v160', { recursive: true });
+  writeFileSync(path, 'car\ttarget\thud_kmh\tactual_kmh\tdiff_pct\n');
+  for (const id of ids) {
+    const top = accelRun(id).top;
+    const targets = [50, 80, 140].filter(t => t <= top);
+    if (!targets.includes(140)) targets.push(Math.floor(top) - 5);
+    for (const target of targets) {
+      const res = holdSpeed(id, target);
+      const hud = res?.hud ?? NaN;
+      const actual = res?.actual ?? NaN;
+      const diff = Number.isFinite(actual) && Number.isFinite(hud) ? ((hud - actual) / actual * 100).toFixed(2) : 'nan';
+      const line = `${id}\t${target}\t${hud.toFixed(1)}\t${actual.toFixed(1)}\t${diff}\n`;
+      writeFileSync(path, line, { flag: 'a' });
+      console.log(line.trim());
     }
   }
   process.exit(0);
