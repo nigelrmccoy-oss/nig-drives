@@ -86,8 +86,11 @@ export class Game {
   private candFor = 0;
   private hintAcc = 0;
   private autopilotOn = false;
+  private slewOn = false;
+  private slewRateIdx = 2;
   private simSpeed = 1;
   constructor(parent: HTMLElement) {
+    this.slewRateIdx = Math.min(Math.max(0, this.slewRateIdx), SLEW_RATES.length - 1);
     this.quality = QUALITY[loadQualityLevel()];
     // SMAA in PostFX does the anti-aliasing (the composer renders off-screen)
     this.renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
@@ -517,6 +520,22 @@ export class Game {
       this.simSpeed = Math.max(this.simSpeed / 2, 1);
       this.hud.setStatus(`Sim speed ${this.simSpeed}×`);
     }
+    if (this.input.consumeSlewToggle()) {
+      if (this.autopilotOn) {
+        this.hud.setStatus('Turn autopilot off first');
+      } else {
+        this.slewOn = true;
+        this.hud.setStatus(`SLEW ${SLEW_RATES[this.slewRateIdx]} m/s`);
+      }
+    }
+    if (this.input.consumeSlewFaster()) {
+      this.slewRateIdx = Math.min(this.slewRateIdx + 1, SLEW_RATES.length - 1);
+      this.hud.setStatus(`SLEW ${SLEW_RATES[this.slewRateIdx]} m/s`);
+    }
+    if (this.input.consumeSlewSlower()) {
+      this.slewRateIdx = Math.max(this.slewRateIdx - 1, 0);
+      this.hud.setStatus(`SLEW ${SLEW_RATES[this.slewRateIdx]} m/s`);
+    }
 
     // Cap sim speed when many tiles are still loading
     if (this.simSpeed > 2 && this.tiles.pendingTiles() > 6) {
@@ -530,33 +549,54 @@ export class Game {
     const contact = this.sampleWheelContacts(v, surface.height, dt);
     let h = contact.bodyY;
     if (!Number.isFinite(h)) h = 0;
-    for (let s = 0; s < this.simSpeed; s++) {
-      this.vehicle.update(
-        dt,
-        this.input,
-        {
-          weather: this.env.weather,
-          gripMul: this.env.getGripMultiplier(),
-          accelBrakeMul: this.env.getAccelBrakeMultiplier(),
-        },
-        {
-          roadFactor: surface.roadFactor,
-          grip: surface.grip,
-          noise: surface.noise,
-        },
-      );
-    }
-    h = this.applyVertical(v, h, dt);
-    this.vehicle.mesh.position.y = h;
-    this.updateWater(dt, surface.kind, surface.roadFactor);
-    // v1.3.4 P2: push the car out of building walls
-    const push = this.tiles.pushOutOfBuildings(v.position.x, v.position.z, CAR_COLLIDE_R, surface.roadFactor > 0.5, v.position.y);
-    if (push) {
-      v.position.x += push.dx;
-      v.position.z += push.dz;
-      v.blockAlong(push.nx, push.nz);
-      v.mesh.position.x = v.position.x;
-      v.mesh.position.z = v.position.z;
+    if (!this.slewOn) {
+      for (let s = 0; s < this.simSpeed; s++) {
+        this.vehicle.update(
+          dt,
+          this.input,
+          {
+            weather: this.env.weather,
+            gripMul: this.env.getGripMultiplier(),
+            accelBrakeMul: this.env.getAccelBrakeMultiplier(),
+          },
+          {
+            roadFactor: surface.roadFactor,
+            grip: surface.grip,
+            noise: surface.noise,
+          },
+        );
+      }
+      h = this.applyVertical(v, h, dt);
+      this.vehicle.mesh.position.y = h;
+      this.updateWater(dt, surface.kind, surface.roadFactor);
+      // v1.3.4 P2: push the car out of building walls
+      const push = this.tiles.pushOutOfBuildings(v.position.x, v.position.z, CAR_COLLIDE_R, surface.roadFactor > 0.5, v.position.y);
+      if (push) {
+        v.position.x += push.dx;
+        v.position.z += push.dz;
+        v.blockAlong(push.nx, push.nz);
+        v.mesh.position.x = v.position.x;
+        v.mesh.position.z = v.position.z;
+      }
+    } else {
+      const r = SLEW_RATES[this.slewRateIdx];
+      const c = v.getCompassHeading();
+      const forwardX = Math.sin(c);
+      const forwardZ = -Math.cos(c);
+      if (this.input.isHeld('steer_left')) v.heading -= 1.2 * dt;
+      if (this.input.isHeld('steer_right')) v.heading += 1.2 * dt;
+      if (this.input.isHeld('throttle')) {
+        v.position.x += forwardX * r * dt;
+        v.position.z += forwardZ * r * dt;
+      }
+      if (this.input.isHeld('brake')) {
+        v.position.x -= forwardX * r * dt;
+        v.position.z -= forwardZ * r * dt;
+      }
+      if (this.input.isHeld('slew_up')) v.position.y += r * 0.5 * dt;
+      if (this.input.isHeld('slew_down')) v.position.y -= r * 0.5 * dt;
+      v.setPose(v.position.x, v.position.z, v.heading);
+      v.mesh.position.y = v.position.y;
     }
 
     if (
@@ -806,6 +846,8 @@ export class Game {
     return this.fps;
   }
 }
+
+const SLEW_RATES = [1, 3, 10, 30, 100, 300, 1000, 2000];
 
 /** QA / offline: ?fallback=1 or ?offline=1 forces synthetic road grids (no Overpass). */
 function wantsForcedFallback(): boolean {
