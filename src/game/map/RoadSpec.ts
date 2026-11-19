@@ -36,6 +36,8 @@ export interface RoadSpec {
   groundDy: number;
   /** Steepest cut / fill batter (rise per metre) when the ground rejoins the DEM. */
   batter: number;
+  /** v1.6: posted limit from OSM maxspeed (km/h), undefined when untagged. */
+  maxKmh?: number;
 }
 
 export const KERB_H = 0.13;
@@ -233,6 +235,7 @@ export function resolveRoadSpec(tags: Record<string, string>): RoadSpec {
     extent,
     groundDy: kerb ? KERB_H - 0.1 : -0.1,
     batter,
+    maxKmh: Number.isFinite(speed) ? speed : undefined,
   };
 }
 
