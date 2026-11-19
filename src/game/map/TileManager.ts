@@ -1423,6 +1423,11 @@ export class TileManager {
     };
   }
 
+  /** Number of tiles queued or currently loading. */
+  pendingTiles(): number {
+    return this.queue.length + [...this.tiles.values()].filter((t) => t.loading).length;
+  }
+
   setTileSwapListener(cb: ((info: TileSwapInfo) => void) | null): void {
     this.onTileSwap = cb ?? undefined;
   }
