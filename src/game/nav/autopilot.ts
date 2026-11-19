@@ -1,3 +1,5 @@
+import type { DriverInput } from '../input/Input';
+
 export type ApProfile = 'chill' | 'standard' | 'hurry';
 
 export const AP_PROFILES: Record<ApProfile, { latG: number; accel: number; limitMul: number; label: string }> = {
@@ -32,6 +34,65 @@ export function limitKmh(highway: string, maxKmh?: number): number {
 
 function clamp<T>(value: T, min: T, max: T): T {
   return value < min ? min : value > max ? max : value;
+}
+
+export class AutoDriver implements DriverInput {
+  forward = false;
+  back = false;
+  left = false;
+  right = false;
+  brake = false;
+  clutch = false;
+  steer = 0;
+  throttle = 0;
+  brakeAxis = 0;
+  analog = true;
+  profile: ApProfile = 'standard';
+
+  consumeGearUp(): boolean {
+    return false;
+  }
+
+  consumeGearDown(): boolean {
+    return false;
+  }
+
+  consumeAutoSelector(): boolean {
+    return false;
+  }
+
+  consumeHGear(): number | null {
+    return null;
+  }
+
+  drive(x: number, z: number, compass: number, speedMs: number, points: { x: number; z: number }[], fromIndex: number, roadLimitKmh: number, distToEndM: number): void {
+    const p = AP_PROFILES[this.profile];
+    const L = 60;
+    let cum = 0;
+    let i = fromIndex;
+    let maxK = 0;
+    while (i + 1 < points.length) {
+      const p0 = points[i];
+      const p1 = points[i + 1];
+      const dx = p1.x - p0.x;
+      const dz = p1.z - p0.z;
+      const segLen = Math.sqrt(dx * dx + dz * dz);
+      if (cum + segLen >= L) break;
+      const k = Math.abs(Math.atan2(dz, dx));
+      if (k > maxK) maxK = k;
+      cum += segLen;
+      i++;
+    }
+    this.steer = pursuitSteer(x, z, compass, speedMs, points, fromIndex);
+    const roadLimitMs = roadLimitKmh / 3.6 * p.limitMul;
+    const curveLimit = Math.sqrt(p.latG * 9.81 / Math.max(maxK, 1e-4));
+    const stopLimit = Math.sqrt(2 * 2.5 * Math.max(0, distToEndM - 5));
+    const target = Math.min(roadLimitMs, curveLimit, stopLimit);
+    this.throttle = clamp((target - speedMs) * 0.3, 0, p.accel);
+    this.brakeAxis = clamp((speedMs - target) * 0.25, 0, 1);
+    this.forward = this.throttle > 0.5;
+    this.brake = false;
+  }
 }
 
 export function pursuitSteer(x: number, z: number, compass: number, speedMs: number, points: { x: number; z: number }[], fromIndex: number): number {
