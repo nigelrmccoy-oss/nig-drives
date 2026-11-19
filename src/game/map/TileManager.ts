@@ -1376,8 +1376,9 @@ export class TileManager {
   }
 
   private scheduleUpgrade(entry: TileEntry, gen: number, attempt: number, delayMs: number): void {
-    // Two delayed recovery rounds at most; each query has its own four-attempt cap.
-    if (attempt > 2) return;
+    // Partial tiles get two delayed rounds; tiles still waiting for OSM (offline grid or empty) get up to six.
+    if (attempt > 6) return;
+    if (attempt > 2 && !entry.awaitingOsm) return;
     setTimeout(() => {
       const alive = () => !this.disposed && !entry.cancelled && gen === this.fetchGen && this.tiles.get(entry.key) === entry;
       if (!alive() || this.forceOffline) return;
