@@ -1,10 +1,44 @@
-declare const nav: {
+export interface RoutePoint {
+  x: number;
+  z: number;
+}
+
+export interface RouteInstruction {
+  pointIndex: number;
+  message: string;
+}
+
+export interface NavState {
   active: boolean;
-  lastIndex: number;
-  points: Array<{ x: number; z: number }>;
+  points: RoutePoint[];
   cum: number[];
-  instructions: Array<{ pointIndex: number; message: string }>;
+  instructions: RouteInstruction[];
+  destLabel: string;
+  lastIndex: number;
+}
+
+export const nav: NavState = {
+  active: false,
+  points: [],
+  cum: [],
+  instructions: [],
+  destLabel: '',
+  lastIndex: 0,
 };
+
+export function setRoute(points: RoutePoint[], instructions: RouteInstruction[], destLabel: string): void {
+  nav.points = points;
+  nav.instructions = instructions;
+  nav.destLabel = destLabel;
+  nav.lastIndex = 0;
+  nav.active = points.length >= 2;
+  nav.cum = [0];
+  for (let i = 1; i < points.length; i++) {
+    const dx = points[i].x - points[i - 1].x;
+    const dz = points[i].z - points[i - 1].z;
+    nav.cum[i] = nav.cum[i - 1] + Math.sqrt(dx * dx + dz * dz);
+  }
+}
 
 export interface RouteProgress {
   index: number;
@@ -16,6 +50,11 @@ export interface RouteProgress {
 
 export function clearRoute(): void {
   nav.active = false;
+  nav.points = [];
+  nav.cum = [];
+  nav.instructions = [];
+  nav.destLabel = '';
+  nav.lastIndex = 0;
 }
 
 export function routeProgress(x: number, z: number): RouteProgress | null {
