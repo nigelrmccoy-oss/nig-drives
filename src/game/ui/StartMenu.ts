@@ -245,9 +245,9 @@ export class StartMenu {
           <button type="button" id="home-save" ${this.startMode !== 'home' ? 'disabled' : ''}>Save home</button>
         </div>
         <div class="input-row">
-          <input type="text" id="dest-input" placeholder="Destination address (optional)" list="dest-suggest">
+          <input type="text" id="dest-input" placeholder="Destination address (optional)">
         </div>
-        <datalist id="dest-suggest"></datalist>
+        <div id="dest-suggest" class="suggest-list" hidden></div>
 
         <div class="menu-actions">
           <button type="button" id="start-btn">Start driving</button>
@@ -379,25 +379,76 @@ export class StartMenu {
     });
 
     const destInput = this.root.querySelector('#dest-input') as HTMLInputElement;
+    const suggestList = this.root.querySelector('#dest-suggest') as HTMLDivElement;
     let debounceTimer: number | null = null;
+    let blurTimer: number | null = null;
+
     destInput.addEventListener('input', () => {
       if (debounceTimer) window.clearTimeout(debounceTimer);
       debounceTimer = window.setTimeout(async () => {
         const text = destInput.value.trim();
-        if (text.length < 4 || !hasTomTomKey()) return;
+        if (text.length < 3) {
+          suggestList.hidden = true;
+          return;
+        }
+
+        const city = CITIES.find((c) => c.id === this.cityId);
+        const near = city ? { lat: city.lat, lon: city.lon } : undefined;
+
         try {
-          const hits = await geocode(text);
-          const list = this.root.querySelector('#dest-suggest') as HTMLDataListElement;
-          list.innerHTML = '';
-          for (let i = 0; i < Math.min(5, hits.length); i++) {
-            const opt = document.createElement('option');
-            opt.value = hits[i].label;
-            list.appendChild(opt);
+          const hits = await geocode(text, near);
+          suggestList.innerHTML = '';
+          if (!hasTomTomKey()) {
+            const item = document.createElement('button');
+            item.type = 'button';
+            item.className = 'suggest-item';
+            item.disabled = true;
+            item.textContent = 'Search unavailable';
+            suggestList.appendChild(item);
+            suggestList.hidden = false;
+            return;
           }
+
+          if (hits.length === 0) {
+            suggestList.hidden = true;
+            return;
+          }
+
+          for (let i = 0; i < Math.min(5, hits.length); i++) {
+            const item = document.createElement('button');
+            item.type = 'button';
+            item.className = 'suggest-item';
+            item.textContent = hits[i].label;
+            item.addEventListener('click', () => {
+              destInput.value = hits[i].label;
+              suggestList.hidden = true;
+            });
+            suggestList.appendChild(item);
+          }
+          suggestList.hidden = false;
         } catch {
-          // ignore errors
+          const item = document.createElement('button');
+          item.type = 'button';
+          item.className = 'suggest-item';
+          item.disabled = true;
+          item.textContent = 'Search unavailable';
+          suggestList.appendChild(item);
+          suggestList.hidden = false;
         }
       }, 400);
+    });
+
+    destInput.addEventListener('blur', () => {
+      if (blurTimer) window.clearTimeout(blurTimer);
+      blurTimer = window.setTimeout(() => {
+        suggestList.hidden = true;
+      }, 150);
+    });
+
+    destInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        suggestList.hidden = true;
+      }
     });
 
     this.root.querySelector('#home-save')?.addEventListener('click', async () => {

@@ -910,3 +910,32 @@ body:has(#hud-assist-panel:not([hidden])) .telemetry-plus {
 .input-row button { appearance: none; border: 1px solid #3a3228; background: #14161c; color: #e8e0d4; border-radius: 12px; padding: 14px 16px; font: inherit; font-size: 0.9rem; font-weight: 600; cursor: pointer; white-space: nowrap; }
 .input-row button:hover:not(:disabled) { border-color: #c9a35a; }
 .input-row button:disabled { opacity: 0.45; cursor: not-allowed; }
+
+.suggest-list {
+  margin-top: 4px;
+  border: 1px solid #3a3228;
+  background: #14161c;
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+.suggest-item {
+  display: block;
+  width: 100%;
+  text-align: left;
+  appearance: none;
+  border: 0;
+  border-bottom: 1px solid #23201b;
+  background: transparent;
+  color: #e8e0d4;
+  padding: 10px 12px;
+  font: inherit;
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+
+.suggest-item:hover, .suggest-item:focus {
+  background: #1c1a16;
+  color: #f2d28c;
+  outline: none;
+}
