@@ -90,6 +90,8 @@ export class Input implements DriverInput {
   }
 
   private onKeyDown = (e: KeyboardEvent): void => {
+    const t = e.target as HTMLElement | null;
+    if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable)) return;
     const k = e.code;
     const driveCodes = [
       ...this.bound('throttle'), ...this.bound('brake'),
@@ -127,6 +129,8 @@ export class Input implements DriverInput {
   };
 
   private onKeyUp = (e: KeyboardEvent): void => {
+    const t = e.target as HTMLElement | null;
+    if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable)) return;
     this.pressed.delete(e.code);
     this.sync();
   };
