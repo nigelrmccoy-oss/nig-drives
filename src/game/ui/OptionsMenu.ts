@@ -27,6 +27,7 @@ const REBINDABLE: InputAction[] = [
   'throttle', 'brake', 'steer_left', 'steer_right', 'handbrake', 'clutch',
   'shift_up', 'shift_down', 'auto_selector', 'camera', 'weather', 'time',
   'time_pause', 'assists', 'telemetry', 'imagery', 'map', 'autopilot', 'autopilot_profile', 'pause',
+  'sim_slower', 'sim_faster',
 ];
 
 export class OptionsMenu {

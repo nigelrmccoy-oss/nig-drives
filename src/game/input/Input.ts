@@ -67,6 +67,8 @@ export class Input implements DriverInput {
   private autopilotQueued = false;
   private autopilotProfileQueued = false;
   private pauseQueued = false;
+  private simSlowerQueued = false;
+  private simFasterQueued = false;
   private bindings: BindingsMap = bindingsFromSettings(loadSettings().bindings);
 
   constructor() {
@@ -119,6 +121,8 @@ export class Input implements DriverInput {
       if (this.bound('autopilot').includes(k)) this.autopilotQueued = true;
       if (this.bound('autopilot_profile').includes(k)) this.autopilotProfileQueued = true;
       if (this.bound('pause').includes(k)) this.pauseQueued = true;
+      if (this.bound('sim_slower').includes(k)) this.simSlowerQueued = true;
+      if (this.bound('sim_faster').includes(k)) this.simFasterQueued = true;
       if (this.bound('h1').includes(k)) this.hGearQueued = 1;
       if (this.bound('h2').includes(k)) this.hGearQueued = 2;
       if (this.bound('h3').includes(k)) this.hGearQueued = 3;
@@ -329,6 +333,18 @@ export class Input implements DriverInput {
     const g = this.hGearQueued;
     this.hGearQueued = null;
     return g;
+  }
+
+  consumeSimSlower(): boolean {
+    const v = this.simSlowerQueued;
+    this.simSlowerQueued = false;
+    return v;
+  }
+
+  consumeSimFaster(): boolean {
+    const v = this.simFasterQueued;
+    this.simFasterQueued = false;
+    return v;
   }
 
   dispose(): void {
