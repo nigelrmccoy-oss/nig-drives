@@ -901,3 +901,12 @@ body:has(#hud-assist-panel:not([hidden])) .telemetry-plus {
 .options-sections button { padding: 8px 12px; border: 1px solid #667387; border-radius: 6px; background: #253247; color: #fff; cursor: pointer; }
 .options-sections button:focus-visible { outline: 2px solid #f4c877; }
 .options-card .section-label { scroll-margin-top: 64px; }
+
+.input-row { display: flex; gap: 10px; margin-top: 10px; }
+.input-row input[type="text"] { flex: 1; appearance: none; border: 1px solid #3a3228; background: #14161c; color: #e8e0d4; border-radius: 12px; padding: 14px 12px; font: inherit; font-size: 0.95rem; }
+.input-row input[type="text"]::placeholder { color: #8a8478; }
+.input-row input[type="text"]:focus { outline: none; border-color: #c9a35a; background: #1c1a16; }
+.input-row input[type="text"]:disabled { opacity: 0.45; cursor: not-allowed; }
+.input-row button { appearance: none; border: 1px solid #3a3228; background: #14161c; color: #e8e0d4; border-radius: 12px; padding: 14px 16px; font: inherit; font-size: 0.9rem; font-weight: 600; cursor: pointer; white-space: nowrap; }
+.input-row button:hover:not(:disabled) { border-color: #c9a35a; }
+.input-row button:disabled { opacity: 0.45; cursor: not-allowed; }
