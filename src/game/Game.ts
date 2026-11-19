@@ -518,6 +518,12 @@ export class Game {
       this.hud.setStatus(`Sim speed ${this.simSpeed}×`);
     }
 
+    // Cap sim speed when many tiles are still loading
+    if (this.simSpeed > 2 && this.tiles.pendingTiles() > 6) {
+      this.simSpeed = 2;
+      this.hud.setStatus('Sim speed capped at 2× — map still loading');
+    }
+
     const v = this.vehicle;
     const surface = this.tiles.sampleSurface(v.position.x, v.position.z, v.position.y);
     // v1.3.2: ground under the four wheels → body pitch/roll + gravity along the grade
