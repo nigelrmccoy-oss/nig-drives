@@ -69,6 +69,9 @@ export class Input implements DriverInput {
   private pauseQueued = false;
   private simSlowerQueued = false;
   private simFasterQueued = false;
+  private slewToggleQueued = false;
+  private slewSlowerQueued = false;
+  private slewFasterQueued = false;
   private bindings: BindingsMap = bindingsFromSettings(loadSettings().bindings);
 
   constructor() {
@@ -123,6 +126,9 @@ export class Input implements DriverInput {
       if (this.bound('pause').includes(k)) this.pauseQueued = true;
       if (this.bound('sim_slower').includes(k)) this.simSlowerQueued = true;
       if (this.bound('sim_faster').includes(k)) this.simFasterQueued = true;
+      if (this.bound('slew').includes(k)) this.slewToggleQueued = true;
+      if (this.bound('slew_slower').includes(k)) this.slewSlowerQueued = true;
+      if (this.bound('slew_faster').includes(k)) this.slewFasterQueued = true;
       if (this.bound('h1').includes(k)) this.hGearQueued = 1;
       if (this.bound('h2').includes(k)) this.hGearQueued = 2;
       if (this.bound('h3').includes(k)) this.hGearQueued = 3;
@@ -345,6 +351,28 @@ export class Input implements DriverInput {
     const v = this.simFasterQueued;
     this.simFasterQueued = false;
     return v;
+  }
+
+  consumeSlewToggle(): boolean {
+    const v = this.slewToggleQueued;
+    this.slewToggleQueued = false;
+    return v;
+  }
+
+  consumeSlewSlower(): boolean {
+    const v = this.slewSlowerQueued;
+    this.slewSlowerQueued = false;
+    return v;
+  }
+
+  consumeSlewFaster(): boolean {
+    const v = this.slewFasterQueued;
+    this.slewFasterQueued = false;
+    return v;
+  }
+
+  isHeld(action: InputAction): boolean {
+    return this.anyDown(action);
   }
 
   dispose(): void {

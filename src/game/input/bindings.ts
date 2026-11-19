@@ -26,6 +26,11 @@ export type InputAction =
   | 'pause'
   | 'sim_slower'
   | 'sim_faster'
+  | 'slew'
+  | 'slew_up'
+  | 'slew_down'
+  | 'slew_slower'
+  | 'slew_faster'
   | 'h1' | 'h2' | 'h3' | 'h4' | 'h5' | 'h6' | 'h_n' | 'h_r';
 
 export interface ActionBinding {
@@ -58,6 +63,11 @@ export const DEFAULT_BINDINGS: Record<InputAction, ActionBinding> = {
   pause: { keys: ['Escape'] },
   sim_slower: { keys: ['BracketLeft'] },
   sim_faster: { keys: ['BracketRight'] },
+  slew: { keys: ['KeyY'] },
+  slew_up: { keys: ['PageUp'] },
+  slew_down: { keys: ['PageDown'] },
+  slew_slower: { keys: ['Comma'] },
+  slew_faster: { keys: ['Period'] },
   h1: { keys: ['Digit1', 'Numpad1'] },
   h2: { keys: ['Digit2', 'Numpad2'] },
   h3: { keys: ['Digit3', 'Numpad3'] },
@@ -115,6 +125,11 @@ export const ACTION_LABELS: Record<InputAction, string> = {
   pause: 'Pause / menu',
   sim_slower: 'Sim speed down',
   sim_faster: 'Sim speed up',
+  slew: 'Slew mode',
+  slew_up: 'Slew up',
+  slew_down: 'Slew down',
+  slew_slower: 'Slew rate down',
+  slew_faster: 'Slew rate up',
   h1: 'H-pattern 1',
   h2: 'H-pattern 2',
   h3: 'H-pattern 3',
