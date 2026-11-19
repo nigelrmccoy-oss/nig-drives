@@ -85,6 +85,7 @@ export class Game {
   private candStreet = '';
   private candFor = 0;
   private hintAcc = 0;
+  private autopilotOn = false;
   constructor(parent: HTMLElement) {
     this.quality = QUALITY[loadQualityLevel()];
     // SMAA in PostFX does the anti-aliasing (the composer renders off-screen)
@@ -617,6 +618,14 @@ export class Game {
         clearRoute();
         this.hud.clearGuidance();
         this.hud.setStatus('Arrived');
+        if (this.autopilotOn && this.vehicle.speed < 1) {
+          this.autopilotOn = false;
+          this.hud.setStatus('Arrived — autopilot off');
+        }
+      } else if (this.autopilotOn) {
+        // If navigation is no longer active while autopilot is on, turn it off
+        this.autopilotOn = false;
+        this.hud.setStatus('Arrived — autopilot off');
       }
     }
     this.hud.setAssists(this.vehicle.getAssistFlags());
