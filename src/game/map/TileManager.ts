@@ -1226,10 +1226,17 @@ export class TileManager {
           tile: key, reason: err instanceof Error ? err.message : String(err),
         });
       }
-      await this.applyTileFallback(entry, heightAt);
-      entry.awaitingOsm = true;
-      this.scheduleUpgrade(entry, gen, 1, 30_000);
-      this.emitStatus(`Using offline roads (Overpass slow) · tile ${key}`);
+      if (spawn) {
+        await this.applyTileFallback(entry, heightAt);
+        entry.awaitingOsm = true;
+        this.scheduleUpgrade(entry, gen, 1, 30_000);
+        this.emitStatus(`Using offline roads (Overpass slow) · tile ${key}`);
+      } else {
+        entry.awaitingOsm = true;
+        this.scene.add(entry.group);
+        this.scheduleUpgrade(entry, gen, 1, 15_000);
+        this.emitStatus(`Waiting for OSM · tile ${key}`);
+      }
     } finally {
       this.finishLoading(key);
     }
