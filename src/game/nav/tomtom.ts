@@ -24,6 +24,7 @@ export async function geocode(query: string, near?: { lat: number; lon: number }
   url.searchParams.set('key', apiKey()!);
   url.searchParams.set('limit', '5');
   url.searchParams.set('countrySet', 'CA');
+  url.searchParams.set('typeahead', 'true');
   if (near) {
     url.searchParams.set('lat', near.lat.toString());
     url.searchParams.set('lon', near.lon.toString());
@@ -34,7 +35,7 @@ export async function geocode(query: string, near?: { lat: number; lon: number }
 
   const data = await res.json();
   return (data.results || []).map((r: any) => ({
-    label: r.address.freeformAddress,
+    label: r.poi?.name ? `${r.poi.name}, ${r.address.freeformAddress}` : r.address.freeformAddress,
     lat: r.position.lat,
     lon: r.position.lon,
   }));
