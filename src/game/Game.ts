@@ -86,6 +86,7 @@ export class Game {
   private candFor = 0;
   private hintAcc = 0;
   private autopilotOn = false;
+  private simSpeed = 1;
   constructor(parent: HTMLElement) {
     this.quality = QUALITY[loadQualityLevel()];
     // SMAA in PostFX does the anti-aliasing (the composer renders off-screen)
@@ -508,6 +509,14 @@ export class Game {
     }
     if (this.input.consumeTelemetryPlus()) this.telemetryPlus.toggle();
     if (this.input.consumeMapToggle()) this.minimap.toggle();
+    if (this.input.consumeSimFaster()) {
+      this.simSpeed = Math.min(this.simSpeed * 2, 16);
+      this.hud.setStatus(`Sim speed ${this.simSpeed}×`);
+    }
+    if (this.input.consumeSimSlower()) {
+      this.simSpeed = Math.max(this.simSpeed / 2, 1);
+      this.hud.setStatus(`Sim speed ${this.simSpeed}×`);
+    }
 
     const v = this.vehicle;
     const surface = this.tiles.sampleSurface(v.position.x, v.position.z, v.position.y);
@@ -515,20 +524,22 @@ export class Game {
     const contact = this.sampleWheelContacts(v, surface.height, dt);
     let h = contact.bodyY;
     if (!Number.isFinite(h)) h = 0;
-    this.vehicle.update(
-      dt,
-      this.input,
-      {
-        weather: this.env.weather,
-        gripMul: this.env.getGripMultiplier(),
-        accelBrakeMul: this.env.getAccelBrakeMultiplier(),
-      },
-      {
-        roadFactor: surface.roadFactor,
-        grip: surface.grip,
-        noise: surface.noise,
-      },
-    );
+    for (let s = 0; s < this.simSpeed; s++) {
+      this.vehicle.update(
+        dt,
+        this.input,
+        {
+          weather: this.env.weather,
+          gripMul: this.env.getGripMultiplier(),
+          accelBrakeMul: this.env.getAccelBrakeMultiplier(),
+        },
+        {
+          roadFactor: surface.roadFactor,
+          grip: surface.grip,
+          noise: surface.noise,
+        },
+      );
+    }
     h = this.applyVertical(v, h, dt);
     this.vehicle.mesh.position.y = h;
     this.updateWater(dt, surface.kind, surface.roadFactor);
