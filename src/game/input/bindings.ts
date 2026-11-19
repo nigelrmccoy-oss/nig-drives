@@ -21,6 +21,8 @@ export type InputAction =
   | 'telemetry'
   | 'imagery'
   | 'map'
+  | 'autopilot'
+  | 'autopilot_profile'
   | 'pause'
   | 'h1' | 'h2' | 'h3' | 'h4' | 'h5' | 'h6' | 'h_n' | 'h_r';
 
@@ -49,6 +51,8 @@ export const DEFAULT_BINDINGS: Record<InputAction, ActionBinding> = {
   telemetry: { keys: ['F2'] },
   imagery: { keys: ['KeyI'] },
   map: { keys: ['KeyM'] },
+  autopilot: { keys: ['KeyO'] },
+  autopilot_profile: { keys: ['KeyK'] },
   pause: { keys: ['Escape'] },
   h1: { keys: ['Digit1', 'Numpad1'] },
   h2: { keys: ['Digit2', 'Numpad2'] },
@@ -102,6 +106,8 @@ export const ACTION_LABELS: Record<InputAction, string> = {
   telemetry: 'Telemetry+',
   imagery: 'Satellite ground',
   map: 'Map (expand)',
+  autopilot: 'Autopilot on/off',
+  autopilot_profile: 'Autopilot profile',
   pause: 'Pause / menu',
   h1: 'H-pattern 1',
   h2: 'H-pattern 2',
