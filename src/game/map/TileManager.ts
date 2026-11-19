@@ -1265,9 +1265,16 @@ export class TileManager {
     if (freshWays.length === 0) {
       if (swap) return false; // keep what is there
       if (this.tileMostlyWater(b)) return true; // open water: no grid roads floating on it
-      await this.applyTileFallback(entry, this.heightAtFn());
-      this.emitStatus(`Using offline roads (no OSM roads) · tile ${key}`);
-      return false;
+      if (key === this.spawnKey) {
+        await this.applyTileFallback(entry, this.heightAtFn());
+        this.emitStatus(`Using offline roads (no OSM roads) · tile ${key}`);
+        return false;
+      }
+      entry.usedFallback = false;
+      entry.awaitingOsm = !!result.partial;
+      this.scene.add(entry.group);
+      this.emitStatus(`Tile ${key}: roads owned by neighbouring tiles`);
+      return true;
     }
     // claim the ids (and release the ones this tile no longer shows)
     const newW = new Set(freshWays.map((w) => w.id));
