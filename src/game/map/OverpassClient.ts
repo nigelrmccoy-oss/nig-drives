@@ -75,7 +75,7 @@ const MAX_CONCURRENT = 2;
 /** Soft cap on memory cache entries. */
 const MAX_CACHE = 96;
 /** IndexedDB key prefix (v1.3.6 entries carry a `partial` flag). */
-const CACHE_PREFIX = 'v150:';
+const CACHE_PREFIX = 'v160:';
 
 /**
  * Identification. Mirrors reject anonymous clients (overpass-api.de → 406,
@@ -88,7 +88,7 @@ const CACHE_PREFIX = 'v150:';
 export const OVERPASS_CLIENT_ID = 'nig-drives/1.3.11';
 
 function buildQuery(south: number, west: number, north: number, east: number): string {
-  const pad = 0.0004;
+  const pad = 0.001;
   const s = south - pad;
   const w = west - pad;
   const n = north + pad;
