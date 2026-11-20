@@ -9,7 +9,7 @@ export class Minimap {
   private canvas: HTMLCanvasElement;
   private ctx: CanvasRenderingContext2D;
   private expanded = false;
-  private size = 132;
+  private size = Minimap.savedSize();
   /** Keep expanded map as a corner overlay so most of the 3D view stays visible. */
   private expandedSize = 220;
   private range = 160;
@@ -42,6 +42,21 @@ export class Minimap {
       if (this.expanded) this.toggle();
     });
     this.root.appendChild(dismiss);
+    for (const [label, delta] of [['−', -24], ['+', 24]] as const) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = label;
+      b.title = delta < 0 ? 'Smaller map' : 'Bigger map';
+      b.style.cssText =
+        'position:absolute;bottom:3px;right:' +
+        (delta < 0 ? 28 : 4) +
+        'px;width:22px;height:20px;padding:0;font-size:14px;line-height:1;z-index:2;cursor:pointer;background:rgba(10,12,16,0.7);color:#e8d5b0;border:1px solid rgba(201,163,106,0.55);border-radius:3px;';
+      b.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (!this.expanded) this.setSize(this.size + delta);
+      });
+      this.root.appendChild(b);
+    }
     parent.appendChild(this.root);
     this.publishWidth();
     this.ctx = this.canvas.getContext('2d')!;
@@ -125,6 +140,32 @@ export class Minimap {
     this.canvas.height = s;
     const hint = this.root.querySelector('.minimap-hint');
     if (hint) hint.textContent = this.expanded ? 'MAP · Esc' : 'MAP';
+    this.publishWidth();
+  }
+
+  /** v1.7 playtest: collapsed minimap size in px, kept in localStorage. */
+  private static savedSize(): number {
+    try {
+      const v = parseInt(localStorage.getItem('nig-drives.minimapSize') ?? '', 10);
+      return Number.isFinite(v) ? Math.max(96, Math.min(360, v)) : 132;
+    } catch {
+      return 132;
+    }
+  }
+  getSize(): number {
+    return this.size;
+  }
+  setSize(px: number): void {
+    this.size = Math.max(96, Math.min(360, Math.round(px)));
+    try {
+      localStorage.setItem('nig-drives.minimapSize', String(this.size));
+    } catch {
+      /* private mode */
+    }
+    if (!this.expanded) {
+      this.canvas.width = this.size;
+      this.canvas.height = this.size;
+    }
     this.publishWidth();
   }
 
