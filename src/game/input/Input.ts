@@ -197,7 +197,7 @@ export class Input implements DriverInput {
     const held = (a: PadAction): boolean => value(a) > 0.5;
     if (padCapture.active) {
       // Options is listening for a pad input: track state so nothing fires as an edge afterwards, but don't drive.
-      for (const a of ['shift_up', 'shift_down', 'camera', 'auto_selector'] as PadAction[]) this.padPrev[a] = held(a);
+      for (const a of ['shift_up', 'shift_down', 'camera', 'auto_selector', 'map', 'autopilot', 'slew'] as PadAction[]) this.padPrev[a] = held(a);
       if (this.analog) {
         this.analog = false;
         this.sync();
@@ -214,6 +214,9 @@ export class Input implements DriverInput {
     if (edge('shift_down')) this.gearDownQueued = true;
     if (edge('camera')) this.cameraToggleQueued = true;
     if (edge('auto_selector')) this.autoSelectorQueued = true;
+    if (edge('map')) this.mapToggleQueued = true;
+    if (edge('autopilot')) this.autopilotQueued = true;
+    if (edge('slew')) this.slewToggleQueued = true;
     const sb = map.steer;
     let stick = 0;
     if (sb && sb.kind === 'axis') {
