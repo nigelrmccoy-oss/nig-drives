@@ -21,11 +21,21 @@ export interface OsmArea {
   parts: OsmNode[][];
 }
 
+/** v1.7: traffic control node (stop sign, traffic signal, give way) from OSM highway=stop / traffic_signals / give_way. */
+export interface OsmControl {
+  id: number;
+  kind: 'stop' | 'signals' | 'give_way';
+  lat: number;
+  lon: number;
+}
+
 interface ParsedTile {
   ways: OsmWay[];
   buildings: OsmWay[];
   /** v1.5.0a: guard rails / jersey barriers / walls (absent in pre-1.5 cache entries). */
   barriers?: OsmWay[];
+  /** v1.7: traffic control nodes (absent in pre-1.7 cache entries). */
+  controls?: OsmControl[];
   areas: OsmArea[];
   /** Water multipolygons touching the tile, small enough to fetch in full. */
   relationIds: number[];
@@ -681,6 +691,8 @@ interface OverpassJson {
   elements?: Array<{
     type: string;
     id: number;
+    lat?: number;
+    lon?: number;
     tags?: Record<string, string>;
     geometry?: Array<OsmNode | null>;
     bounds?: { minlat: number; minlon: number; maxlat: number; maxlon: number };
