@@ -67,6 +67,8 @@ export async function cacheGet<T>(key: string): Promise<{ data: T; ageMs: number
   });
 }
 
+let putCount = 0;
+
 export async function cachePut(key: string, data: unknown): Promise<void> {
   const row = { key, t: Date.now(), data } satisfies Row;
   try {
@@ -77,7 +79,34 @@ export async function cachePut(key: string, data: unknown): Promise<void> {
     await new Promise<void>((resolve, reject) => {
       const tx = db.transaction(STORE, 'readwrite');
       tx.objectStore(STORE).put(row);
-      tx.oncomplete = () => resolve();
+      tx.oncomplete = () => {
+        putCount++;
+        if (putCount >= 50) {
+          putCount = 0;
+          void (async () => {
+            try {
+              const estimate = await navigator.storage?.estimate?.();
+              if (estimate && estimate.quota && (estimate.usage ?? 0) > Math.min(16 * 1024 ** 3, 0.8 * estimate.quota)) {
+                const tx2 = db.transaction(STORE, 'readwrite');
+                const cursor = tx2.objectStore(STORE).index('t').openCursor(null, 'prev');
+                let deleted = 0;
+                cursor.onsuccess = () => {
+                  const c = cursor.result;
+                  if (!c || deleted >= 500) {
+                    tx2.oncomplete = () => { cacheNotice = 'Map storage trimmed (oldest tiles)'; };
+                    return;
+                  }
+                  tx2.objectStore(STORE).delete(c.primaryKey);
+                  deleted++;
+                  c.continue();
+                };
+                cursor.onerror = () => { tx2.onabort = () => {}; };
+              }
+            } catch {}
+          })();
+        }
+        resolve();
+      };
       tx.onerror = () => reject(tx.error);
       tx.onabort = () => reject(tx.error);
     });
