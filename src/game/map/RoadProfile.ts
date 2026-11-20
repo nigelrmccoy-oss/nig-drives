@@ -42,6 +42,8 @@ export interface ProfileEnv {
   registry: Map<string, { y: number; provisional: boolean }>;
   /** Increments whenever heightAt had to use a non-final source. */
   provisionalCounter: () => number;
+  /** v1.7 playtest: every way the tile query returned (bridges look for roads they cross). Falls back to the ways being built. */
+  crossers?: OsmWay[];
 }
 
 const STEP_M = 8;
@@ -201,6 +203,23 @@ function applyPins(y: number[], s: number[], pins: Map<number, number>): void {
   }
 }
 
+/** v1.7 playtest: deck height over the ground at a road crossing (5 m clearance + deck). */
+const BRIDGE_CLEAR_M = 6.5;
+/** Max deck fall from the crossing toward the abutments. */
+const BRIDGE_DECK_GRADE = 0.06;
+/** 2D segment intersection in local metres (interior of a-b only), or null. */
+function segHit(ax: number, az: number, bx: number, bz: number, cx: number, cz: number, dx: number, dz: number): { x: number; z: number } | null {
+  const rx = bx - ax;
+  const rz = bz - az;
+  const sx = dx - cx;
+  const sz = dz - cz;
+  const den = rx * sz - rz * sx;
+  if (Math.abs(den) < 1e-9) return null;
+  const t = ((cx - ax) * sz - (cz - az) * sx) / den;
+  const u = ((cx - ax) * rz - (cz - az) * rx) / den;
+  return t > 0.001 && t < 0.999 && u >= 0 && u <= 1 ? { x: ax + rx * t, z: az + rz * t } : null;
+}
+
 export function profileWays(ways: OsmWay[], env: ProfileEnv): ProfiledWay[] {
   const { origin } = env;
   const mPerDegLat = origin.mPerDegLat;
@@ -247,12 +266,65 @@ export function profileWays(ways: OsmWay[], env: ProfileEnv): ProfiledWay[] {
     }
   }
 
+  /* v1.7 playtest: bridge decks over roads; humps[i] = crossing points of bridge way i with the deck height they need. */
+  const rampPin = new Map<string, number>();
+  const humps: Array<Array<{ x: number; z: number; y: number }>> = ways.map(() => []);
+  const crossers = (env.crossers ?? ways).filter((c) => !!c.tags.highway && structureOf(c.tags) === 'ground' && c.geometry.length >= 2);
+  const crossPts = crossers.map((c) => c.geometry.filter((g) => Number.isFinite(g.lat) && Number.isFinite(g.lon)).map((g) => origin.toLocal(g.lat, g.lon)));
+  const crossBox = crossPts.map((q) => {
+    let x0 = Infinity;
+    let x1 = -Infinity;
+    let z0 = Infinity;
+    let z1 = -Infinity;
+    for (const p of q) {
+      x0 = Math.min(x0, p.x);
+      x1 = Math.max(x1, p.x);
+      z0 = Math.min(z0, p.z);
+      z1 = Math.max(z1, p.z);
+    }
+    return { x0, x1, z0, z1 };
+  });
+  for (let i = 0; i < ways.length; i++) {
+    if (structures[i] !== 'bridge') continue;
+    const pts = dense[i];
+    if (pts.length < 2) continue;
+    let bx0 = Infinity;
+    let bx1 = -Infinity;
+    let bz0 = Infinity;
+    let bz1 = -Infinity;
+    for (const p of pts) {
+      bx0 = Math.min(bx0, p.x);
+      bx1 = Math.max(bx1, p.x);
+      bz0 = Math.min(bz0, p.z);
+      bz1 = Math.max(bz1, p.z);
+    }
+    for (let c = 0; c < crossers.length; c++) {
+      const bb = crossBox[c];
+      if (crossers[c].id === ways[i].id || bb.x1 < bx0 || bb.x0 > bx1 || bb.z1 < bz0 || bb.z0 > bz1) continue;
+      const q = crossPts[c];
+      for (let a = 1; a < pts.length; a++) {
+        for (let b = 1; b < q.length; b++) {
+          const hit = segHit(pts[a - 1].x, pts[a - 1].z, pts[a].x, pts[a].z, q[b - 1].x, q[b - 1].z, q[b].x, q[b].z);
+          if (!hit) continue;
+          const ll = origin.toLatLon(hit.x, hit.z);
+          humps[i].push({ x: hit.x, z: hit.z, y: groundAt(ll.lat, ll.lon) + BRIDGE_CLEAR_M });
+        }
+      }
+    }
+    for (const h of humps[i]) {
+      for (const e of [pts[0], pts[pts.length - 1]]) {
+        if (!e.key) continue;
+        const need = h.y - BRIDGE_DECK_GRADE * Math.hypot(e.x - h.x, e.z - h.z);
+        if (need > (rampPin.get(e.key) ?? -Infinity)) rampPin.set(e.key, need);
+      }
+    }
+  }
   const pinCache = new Map<string, number>();
   const pinHeight = (key: string, lat: number, lon: number): number => {
     const cached = pinCache.get(key);
     if (cached !== undefined) return cached;
     const reg = env.registry.get(key);
-    const y = reg && !reg.provisional ? reg.y : junctionAt(lat, lon);
+    const y = Math.max(reg && !reg.provisional ? reg.y : junctionAt(lat, lon), rampPin.get(key) ?? -Infinity);
     pinCache.set(key, y);
     return y;
   };
@@ -260,10 +332,10 @@ export function profileWays(ways: OsmWay[], env: ProfileEnv): ProfiledWay[] {
   /** Abutment height for a structure end that has no ground road in this tile. */
   const openEndHeight = (key: string, lat: number, lon: number, st: RoadStructure): number => {
     const reg = env.registry.get(key);
-    if (reg && !reg.provisional) return reg.y;
+    if (reg && !reg.provisional) return Math.max(reg.y, rampPin.get(key) ?? -Infinity);
     const g = junctionAt(lat, lon);
     if (st === 'bridge' && g < env.seaRel + 1) return env.seaRel + 9; // over water: keep a deck clearance
-    return g;
+    return Math.max(g, rampPin.get(key) ?? -Infinity);
   };
 
   const results: ProfiledWay[] = new Array(ways.length);
@@ -393,6 +465,17 @@ export function profileWays(ways: OsmWay[], env: ProfileEnv): ProfiledWay[] {
 
   for (let w = 0; w < ways.length; w++) {
     if (!results[w]) results[w] = { way: ways[w], points: [], structure: structures[w], layer: 0 };
+  }
+  for (let i = 0; i < ways.length; i++) {
+    const hs = humps[i];
+    const r = results[i];
+    if (!hs.length || !r) continue;
+    for (const p of r.points) {
+      for (const h of hs) {
+        const f = h.y - BRIDGE_DECK_GRADE * Math.hypot(p.x - h.x, p.z - h.z);
+        if (f > p.y) p.y = f;
+      }
+    }
   }
   return results;
 }
