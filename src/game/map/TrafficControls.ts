@@ -24,6 +24,13 @@ export type PlaceFn = (lat: number, lon: number) => {
   halfW: number;
 };
 
+const POLE_MAT = new THREE.MeshStandardMaterial({ color: 0x8a8d91, roughness: 0.6, metalness: 0.4 });
+const STOP_MAT = new THREE.MeshStandardMaterial({ color: 0xc8102e, roughness: 0.5, side: THREE.DoubleSide });
+const YIELD_MAT = new THREE.MeshStandardMaterial({ color: 0xf2f2f2, roughness: 0.5, side: THREE.DoubleSide });
+const POLE_GEO = new THREE.CylinderGeometry(0.05, 0.05, 2.4, 6);
+const STOP_GEO = new THREE.CylinderGeometry(0.38, 0.38, 0.03, 8);
+const YIELD_GEO = new THREE.CylinderGeometry(0.45, 0.45, 0.03, 3);
+
 /** 60 s cycle: green 27 s, amber 3 s, red 30 s. Roads running mostly north-south are half a cycle from east-west ones; signals in the same 120 m cell share an offset so one junction stays consistent. */
 export function signalState(x: number, z: number, compass: number, timeS: number): SignalState {
   const ns = Math.abs(Math.cos(compass)) >= Math.SQRT1_2;
@@ -39,7 +46,25 @@ export class TrafficControls {
   setTile(key: string, controls: OsmControl[], place: PlaceFn): void {
     this.removeTile(key);
     const list: PlacedControl[] = controls.map((c) => ({ id: c.id, kind: c.kind, ...place(c.lat, c.lon) }));
-    this.byTile.set(key, { list, meshes: [] });
+    const meshes: THREE.Object3D[] = [];
+    for (const c of list) {
+      if (c.kind === 'signals') continue;
+      for (const side of [1, -1]) {
+        const g = new THREE.Group();
+        const off = side * (c.halfW + 1.2);
+        g.position.set(c.x - c.dirZ * off, c.y, c.z + c.dirX * off);
+        g.rotation.y = Math.atan2(c.dirX, c.dirZ);
+        const pole = new THREE.Mesh(POLE_GEO, POLE_MAT);
+        pole.position.y = 1.2;
+        const plate = new THREE.Mesh(c.kind === 'stop' ? STOP_GEO : YIELD_GEO, c.kind === 'stop' ? STOP_MAT : YIELD_MAT);
+        plate.position.y = 2.3;
+        plate.rotation.x = Math.PI / 2;
+        g.add(pole, plate);
+        this.group.add(g);
+        meshes.push(g);
+      }
+    }
+    this.byTile.set(key, { list, meshes });
   }
 
   removeTile(key: string): void {
