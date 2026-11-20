@@ -710,6 +710,7 @@ function parseTile(data: OverpassJson): ParsedTile {
   const barriers: OsmWay[] = [];
   const areas: OsmArea[] = [];
   const relationIds: number[] = [];
+  const controls: OsmControl[] = [];
   for (const el of data.elements ?? []) {
     const tags = el.tags ?? {};
     if (el.type === 'relation') {
@@ -717,6 +718,11 @@ function parseTile(data: OverpassJson): ParsedTile {
       if (b && Math.max(b.maxlat - b.minlat, b.maxlon - b.minlon) < MAX_RELATION_SPAN_DEG) {
         relationIds.push(el.id);
       }
+      continue;
+    }
+    if (el.type === 'node') {
+      const k = tags.highway === 'traffic_signals' ? 'signals' : tags.highway === 'stop' ? 'stop' : tags.highway === 'give_way' ? 'give_way' : null;
+      if (k && Number.isFinite(el.lat) && Number.isFinite(el.lon)) controls.push({ id: el.id, kind: k, lat: el.lat as number, lon: el.lon as number });
       continue;
     }
     if (el.type !== 'way') continue;
@@ -732,7 +738,7 @@ function parseTile(data: OverpassJson): ParsedTile {
     buildings.sort((a, b) => footprintScore(b) - footprintScore(a));
     buildings.length = 520;
   }
-  return { ways, buildings, barriers, areas, relationIds };
+  return { ways, buildings, barriers, areas, relationIds, controls };
 }
 
 export interface ShoreWays {
