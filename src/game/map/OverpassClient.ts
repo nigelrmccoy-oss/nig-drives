@@ -85,7 +85,7 @@ const MAX_CONCURRENT = 2;
 /** Soft cap on memory cache entries. */
 const MAX_CACHE = 96;
 /** IndexedDB key prefix (v1.3.6 entries carry a `partial` flag). */
-const CACHE_PREFIX = 'v160:';
+const CACHE_PREFIX = 'v170:';
 
 /**
  * Identification. Mirrors reject anonymous clients (overpass-api.de → 406,
@@ -115,6 +115,7 @@ function buildQuery(south: number, west: number, north: number, east: number): s
   way["leisure"~"^(park|golf_course)$"](${s},${w},${n},${e});
   way["landuse"~"^(forest|meadow|farmland|recreation_ground|cemetery|village_green)$"](${s},${w},${n},${e});
   way["natural"~"^(wood|scrub)$"](${s},${w},${n},${e});
+  node["highway"~"^(stop|traffic_signals|give_way)$"](${s},${w},${n},${e});
 );
 out geom;
 relation["natural"="water"](${s},${w},${n},${e});
