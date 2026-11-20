@@ -107,6 +107,8 @@ interface TileEntry {
   buildings: OsmWay[];
   /** v1.5.0a: guard rails / walls streamed with the tile. */
   barriers?: OsmWay[];
+  /** v1.7 playtest: the full Overpass answer for this tile (shared-way reclaim, bridge crossings). */
+  raw?: OverpassResult;
   /** Built with at least one height that wasn't from the fine DEM. */
   provisional: boolean;
   rebuilding: boolean;
@@ -1006,11 +1008,32 @@ export class TileManager {
     entry.group.clear();
 
     this.roadIndex.remove(entry.centerlines);
+    const released = new Set(entry.wayIds);
+    const neighbours = [...this.tiles.values()].filter((t) => t !== entry && t.key !== 'fallback' && !t.cancelled && (t.raw?.ways ?? []).some((w) => released.has(w.id)));
     for (const id of entry.wayIds) this.seenWayIds.delete(id);
     for (const id of entry.buildingIds) this.seenBuildingIds.delete(id);
 
     this.tiles.delete(key);
     this.rebuildCenterlineIndex();
+    for (const n of neighbours) void this.reclaimSharedWays(n);
+  }
+
+  /** v1.7 playtest: rebuild a loaded tile so it takes over the roads a just-unloaded tile had claimed. */
+  private async reclaimSharedWays(entry: TileEntry): Promise<void> {
+    const raw = entry.raw;
+    if (this.disposed || entry.cancelled || !raw || !raw.ways.length) return;
+    while (entry.rebuilding || entry.loading) {
+      await new Promise((res) => setTimeout(res, 250));
+      if (this.disposed || entry.cancelled) return;
+    }
+    entry.rebuilding = true;
+    try {
+      await this.applyOsmResult(entry, { ...raw, areas: [], relationIds: [] }, this.fetchGen, true);
+    } catch (err) {
+      console.warn('shared-way reclaim failed', entry.key, err);
+    } finally {
+      entry.rebuilding = false;
+    }
   }
 
   /** Ground height incl. road corridor carve (camera clamp, spawn, off-road). */
@@ -1279,6 +1302,7 @@ export class TileManager {
    */
   private async applyOsmResult(entry: TileEntry, result: OverpassResult, gen: number, swap: boolean): Promise<boolean> {
     const key = entry.key;
+    entry.raw = result;
     const b = tileBounds(entry.tx, entry.ty);
     const own = new Set(swap ? entry.wayIds : []);
     const ownB = new Set(swap ? entry.buildingIds : []);
@@ -1983,7 +2007,7 @@ export class TileManager {
     const group = new THREE.Group();
     const { group: roads, centerlines } = await this.builder.buildWaysAsync(
       entry.ways,
-      this.profileEnv(),
+      { ...this.profileEnv(), crossers: entry.raw?.ways ?? entry.ways },
     );
     if (this.disposed || entry.cancelled) {
       disposeGroup(roads);
