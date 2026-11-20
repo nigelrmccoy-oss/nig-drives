@@ -86,6 +86,8 @@ const MAX_CONCURRENT = 2;
 const MAX_CACHE = 96;
 /** IndexedDB key prefix (v1.3.6 entries carry a `partial` flag). */
 const CACHE_PREFIX = 'v170:';
+/** v1.7 playtest: older cache generations still on disk; served as stale copies and refreshed in the background. */
+const OLD_CACHE_PREFIXES = ['v160:', 'v150:'];
 
 /**
  * Identification. Mirrors reject anonymous clients (overpass-api.de → 406,
@@ -260,6 +262,8 @@ export class OverpassClient {
   private inFlight = 0;
   private waiters: Array<() => void> = [];
   private activeAborts = new Set<AbortController>();
+  /** v1.7 playtest: stale tiles already queued for a background refresh. */
+  private refreshing = new Set<string>();
 
   /** Bump generation + abort in-flight fetches (e.g. on TileManager.dispose). */
   cancelAll(): void {
@@ -364,6 +368,25 @@ export class OverpassClient {
       throw new Error('Overpass request cancelled (stale generation)');
     }
 
+    let disk = await cacheGet<CacheBox<ParsedTile>>(CACHE_PREFIX + 'tile:' + key);
+    let old = false;
+    for (const p of OLD_CACHE_PREFIXES) {
+      if (p === CACHE_PREFIX || (disk && disk.data && disk.data.d)) continue;
+      disk = await cacheGet<CacheBox<ParsedTile>>(p + 'tile:' + key);
+      old = true;
+    }
+    if (disk && disk.data && disk.data.d && !disk.data.partial) {
+      const fresh = !old && disk.ageMs < CACHE_FRESH_MS;
+      overpassStats.cacheHits++;
+      if (fresh) overpassStats.cacheFresh++;
+      else {
+        overpassStats.cacheStale++;
+        this.refreshLater(key, south, west, north, east);
+      }
+      this.setCached(key, disk.data.d);
+      return { ...disk.data.d, source: fresh ? 'cache' : 'cache-stale' };
+    }
+
     await this.acquireSlot(priority);
     try {
       if ((expectGen !== undefined && expectGen !== this.generation) || (alive && !alive())) {
@@ -380,6 +403,30 @@ export class OverpassClient {
     } finally {
       this.releaseSlot();
     }
+  }
+
+  /** v1.7 playtest: re-download a stale tile 20 s later, only when no tile is waiting for a network slot. */
+  private refreshLater(key: string, south: number, west: number, north: number, east: number): void {
+    if (this.refreshing.has(key)) return;
+    this.refreshing.add(key);
+    setTimeout(() => {
+      if (this.waiters.length > 0 || this.inFlight >= MAX_CONCURRENT) {
+        this.refreshing.delete(key);
+        return;
+      }
+      void (async () => {
+        await this.acquireSlot(false);
+        try {
+          const res = await this.runWaves(buildQuery(south, west, north, east), (d) => parseTile(d), undefined, 'tile:' + key);
+          if (!res.partial && res.source !== 'cache-stale') this.setCached(key, res.parsed);
+        } catch {
+          /* keep the stale copy */
+        } finally {
+          this.releaseSlot();
+          this.refreshing.delete(key);
+        }
+      })();
+    }, 20_000);
   }
 
   /**
