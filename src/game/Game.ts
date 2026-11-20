@@ -41,6 +41,8 @@ export interface GameStartOptions {
   assists?: AssistPrefs;
   /** v1.5.0b: tyre/parts/setup build for the active driver garage car. */
   build?: CarBuild;
+  /** v1.6.0: start mode (city = normal spawn, home = spawn at last saved home, slew = start in slew mode). */
+  startMode?: 'city' | 'home' | 'slew';
 }
 
 export class Game {
@@ -296,6 +298,12 @@ export class Game {
     this.running = true;
     this.lastT = performance.now();
     this.raf = requestAnimationFrame(this.frame);
+
+    // v1.6.0: start in slew mode if requested
+    if (opts.startMode === 'slew') {
+      this.slewOn = true;
+      this.hud.setStatus('SLEW — move to your start spot, press Y to drop onto the road');
+    }
   }
 
   /**
