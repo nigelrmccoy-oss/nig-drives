@@ -66,6 +66,7 @@ export class Input implements DriverInput {
   private mapToggleQueued = false;
   private autopilotQueued = false;
   private autopilotProfileQueued = false;
+  private panelQueued = false;
   private pauseQueued = false;
   private simSlowerQueued = false;
   private simFasterQueued = false;
@@ -105,7 +106,7 @@ export class Input implements DriverInput {
       ...this.bound('steer_left'), ...this.bound('steer_right'),
       ...this.bound('handbrake'),
     ];
-    if (driveCodes.includes(k) || this.bound('assists').includes(k) || this.bound('telemetry').includes(k)) {
+    if (driveCodes.includes(k) || k === 'Slash' || k === 'Quote' || (!e.ctrlKey && !e.metaKey && !e.altKey && Object.values(this.bindings).some((b) => b.keys.includes(k)))) {
       e.preventDefault();
     }
     if (driveCodes.includes(k)) this.analog = false;
@@ -123,6 +124,7 @@ export class Input implements DriverInput {
       if (this.bound('map').includes(k)) this.mapToggleQueued = true;
       if (this.bound('autopilot').includes(k)) this.autopilotQueued = true;
       if (this.bound('autopilot_profile').includes(k)) this.autopilotProfileQueued = true;
+      if (this.bound('panel').includes(k)) this.panelQueued = true;
       if (this.bound('pause').includes(k)) this.pauseQueued = true;
       if (this.bound('sim_slower').includes(k)) this.simSlowerQueued = true;
       if (this.bound('sim_faster').includes(k)) this.simFasterQueued = true;
@@ -287,6 +289,13 @@ export class Input implements DriverInput {
   consumeAutopilotToggle(): boolean {
     const v = this.autopilotQueued;
     this.autopilotQueued = false;
+    return v;
+  }
+
+  /** v1.7 playtest: Tab / H opens or closes the Drive panel. */
+  consumePanelToggle(): boolean {
+    const v = this.panelQueued;
+    this.panelQueued = false;
     return v;
   }
 

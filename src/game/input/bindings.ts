@@ -23,6 +23,7 @@ export type InputAction =
   | 'map'
   | 'autopilot'
   | 'autopilot_profile'
+  | 'panel'
   | 'pause'
   | 'sim_slower'
   | 'sim_faster'
@@ -60,6 +61,7 @@ export const DEFAULT_BINDINGS: Record<InputAction, ActionBinding> = {
   map: { keys: ['KeyM'] },
   autopilot: { keys: ['KeyO'] },
   autopilot_profile: { keys: ['KeyK'] },
+  panel: { keys: ['Tab', 'KeyH'] },
   pause: { keys: ['Escape'] },
   sim_slower: { keys: ['BracketLeft'] },
   sim_faster: { keys: ['BracketRight'] },
@@ -122,6 +124,7 @@ export const ACTION_LABELS: Record<InputAction, string> = {
   map: 'Map (expand)',
   autopilot: 'Autopilot on/off',
   autopilot_profile: 'Autopilot profile',
+  panel: 'Drive panel (nav, autopilot, car, map)',
   pause: 'Pause / menu',
   sim_slower: 'Sim speed down',
   sim_faster: 'Sim speed up',
