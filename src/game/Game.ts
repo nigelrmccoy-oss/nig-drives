@@ -25,7 +25,9 @@ import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
 import { QUALITY, loadQualityLevel, saveQualityLevel, type QualityLevel, type QualitySettings } from './visuals/Quality';
 import { TextureLibrary } from './visuals/TextureLibrary';
 import { Splash } from './visuals/Splash';
-import { routeProgress, clearRoute } from './nav/route';
+import { routeProgress, clearRoute, nav, setRoute } from './nav/route';
+import { geocode, fetchRoute, hasTomTomKey } from './nav/tomtom';
+import { DrivePanel } from './ui/DrivePanel';
 
 /** v1.3.4: seconds in water before the car is put back on the last dry road point. */
 const WATER_RESET_S = 2.2;
@@ -54,6 +56,8 @@ export class Game {
   private hud: HUD;
   private minimap: Minimap;
   private telemetryPlus: TelemetryPlus;
+  private drivePanel: DrivePanel;
+  private panelAcc = 0;
   private env: Environment;
   private loadingEl: HTMLElement;
   private vehicle: Vehicle | null = null;
@@ -137,6 +141,22 @@ export class Game {
     );
     this.hud.setAssistHandler((a) => this.applyAssists(a));
     this.telemetryPlus = new TelemetryPlus(parent);
+    this.drivePanel = new DrivePanel(parent, {
+      planRoute: (q) => void this.planRoute(q),
+      clearRoute: () => {
+        clearRoute();
+        this.hud.clearGuidance();
+        this.autopilotOn = false;
+        this.hud.setStatus('Route cleared');
+      },
+      toggleAutopilot: () => { this.autopilotOn = !this.autopilotOn; },
+      cycleProfile: () => { this.simSpeed = this.simSpeed * 2 > 16 ? 1 : this.simSpeed * 2; },
+      setMinimapSize: (px) => this.minimap.setSize(px),
+      simSpeed: (dir) => {
+        this.simSpeed = dir > 0 ? Math.min(this.simSpeed * 2, 16) : Math.max(this.simSpeed / 2, 1);
+        this.hud.setStatus('Sim speed ' + this.simSpeed + '×');
+      },
+    }, this.minimap.getSize());
 
     this.loadingEl = document.createElement('div');
     this.loadingEl.id = 'loading-overlay';
@@ -303,6 +323,44 @@ export class Game {
     if (opts.startMode === 'slew') {
       this.slewOn = true;
       this.hud.setStatus('SLEW — move to your start spot, press Y to drop onto the road');
+    }
+  }
+
+  /** v1.7 playtest: geocode near the car, route with TomTom, show it on the HUD and minimap. */
+  private async planRoute(query: string): Promise<void> {
+    const v = this.vehicle;
+    const tiles = this.tiles;
+    if (!v || !tiles) return;
+    if (!hasTomTomKey()) {
+      this.hud.setStatus('Navigation needs VITE_TOMTOM_API_KEY in .env.local');
+      return;
+    }
+    try {
+      const here = tiles.origin.toLatLon(v.position.x, v.position.z);
+      this.hud.setStatus('Finding ' + query + '…');
+      const hits = await geocode(query, here);
+      if (!hits.length) {
+        this.hud.setStatus('Address not found: ' + query);
+        return;
+      }
+      const dest = hits[0];
+      const route = await fetchRoute(here, dest);
+      if (!route || route.points.length < 2) {
+        this.hud.setStatus('No route to ' + dest.label);
+        return;
+      }
+      if (this.tiles !== tiles) return;
+      setRoute(
+        route.points.map((p) => {
+          const l = tiles.origin.toLocal(p.lat, p.lon);
+          return { x: l.x, z: l.z };
+        }),
+        route.instructions,
+        dest.label,
+      );
+      this.hud.setStatus('Route to ' + dest.label + ': ' + (route.lengthM / 1000).toFixed(1) + ' km · O for autopilot');
+    } catch {
+      this.hud.setStatus('Route unavailable (offline?)');
     }
   }
 
@@ -520,6 +578,7 @@ export class Game {
     }
     if (this.input.consumeTelemetryPlus()) this.telemetryPlus.toggle();
     if (this.input.consumeMapToggle()) this.minimap.toggle();
+    if (this.input.consumePanelToggle()) this.drivePanel.toggle();
     if (this.input.consumeSimFaster()) {
       this.simSpeed = Math.min(this.simSpeed * 2, 16);
       this.hud.setStatus(`Sim speed ${this.simSpeed}×`);
@@ -719,6 +778,20 @@ export class Game {
     this.hud.setTyreTemps(v.sim.wheels.map((w) => w.tempC), COMPOUNDS[v.compoundId as keyof typeof COMPOUNDS]?.label ?? v.compoundId, loadSettings().units.temp);
     this.hud.setSurface(surface.label, surface.grip);
     this.hud.setTime(this.env.getTimeLabel(), this.env.timePaused, this.env.getDayLengthMinutes());
+    this.panelAcc += dt;
+    if (this.panelAcc >= 0.25 && this.drivePanel.isOpen()) {
+      this.panelAcc = 0;
+      const left = nav.active ? nav.cum[nav.cum.length - 1] - nav.cum[nav.lastIndex] : 0;
+      this.drivePanel.update({
+        stats: [
+          Math.round(this.vehicle.getSpeedKmh()) + ' km/h · gear ' + this.vehicle.getGearLabel(),
+          'Sim speed ' + this.simSpeed + '× · map tiles loading ' + this.tiles.pendingTiles(),
+        ],
+        navText: nav.active ? 'To ' + nav.destLabel + ': ' + (left / 1000).toFixed(1) + ' km left' : 'No route',
+        autopilotOn: this.autopilotOn,
+        profileLabel: 'Standard',
+      });
+    }
     this.hintAcc += dt;
     if (this.hintAcc >= 0.25) {
       this.hintAcc = 0;
@@ -856,6 +929,7 @@ export class Game {
     this.hud.hide();
     this.minimap.setVisible(false);
     this.telemetryPlus.setVisible(false);
+    this.drivePanel.setVisible(false);
     this.clearWorld();
   }
 
@@ -864,6 +938,7 @@ export class Game {
     this.splash.dispose();
     this.engineSound.dispose();
     this.minimap.dispose();
+    this.drivePanel.dispose();
     this.input.dispose();
     this.env.dispose();
     window.removeEventListener('resize', this.onResize);
