@@ -187,7 +187,8 @@ export class HUD {
     const map = bindingsFromSettings(loadSettings().bindings);
     const key = (a: InputAction) => map[a].keys.map((k) => k
       .replace(/^Key|^Digit/, '').replace('ArrowUp', '↑').replace('ArrowDown', '↓')
-      .replace('ArrowLeft', '←').replace('ArrowRight', '→').replace('Escape', 'Esc')).join('/');
+      .replace('ArrowLeft', '←').replace('ArrowRight', '→').replace('Escape', 'Esc')
+      .replace('BracketLeft', '[').replace('BracketRight', ']')).join('/');
     const hint = this.root.querySelector<HTMLElement>('.controls-hint');
     if (!hint) return;
     hint.style.whiteSpace = 'pre-line';
@@ -195,6 +196,7 @@ export class HUD {
       `${key('throttle')} accel · ${key('brake')} brake/reverse · ${key('steer_left')}/${key('steer_right')} steer · ${key('handbrake')} handbrake · ${key('camera')} camera`,
       `${key('auto_selector')} auto P-R-N-D · ${key('shift_down')}/${key('shift_up')} shift · 1–6/N/B H-pattern · ${key('clutch')} clutch`,
       `${key('weather')} weather · ${key('time')} time · ${key('time_pause')} pause clock · ${key('imagery')} satellite ground · ${key('assists')} assists · ${key('telemetry')} Telemetry+ · ${key('pause')} pause/menu`,
+      `${key('map')} map · ${key('autopilot')} autopilot · ${key('autopilot_profile')} profile · ${key('sim_slower')}/${key('sim_faster')} sim speed · ${key('slew')} slew`,
       'Gamepad: see Options → Gamepad for current bindings',
     ].join('\n');
   }
