@@ -15,7 +15,21 @@ interface DiskCache {
 }
 declare global { interface Window { mapCache?: DiskCache } }
 const disk = () => typeof window !== 'undefined' ? window.mapCache : undefined;
-if (typeof navigator !== 'undefined') void navigator.storage?.persist?.().catch(() => false);
+/** v1.7: did the browser grant persistent storage (no eviction under pressure)? null = not known yet. */
+export let storagePersisted: boolean | null = null;
+async function askPersist(): Promise<void> {
+  try {
+    if (typeof navigator === 'undefined' || !navigator.storage?.persist || disk()) return;
+    storagePersisted = (await navigator.storage.persisted()) || (await navigator.storage.persist());
+    if (!storagePersisted) cacheNotice = 'Browser may clear the map cache (persistent storage not granted)';
+  } catch {
+    storagePersisted = false;
+  }
+}
+void askPersist();
+if (typeof window !== 'undefined') window.addEventListener('pointerdown', () => {
+  if (!storagePersisted) void askPersist();
+}, { once: true });
 
 interface Row {
   key: string;
@@ -88,7 +102,7 @@ export async function cachePut(key: string, data: unknown): Promise<void> {
               const estimate = await navigator.storage?.estimate?.();
               if (estimate && estimate.quota && (estimate.usage ?? 0) > Math.min(16 * 1024 ** 3, 0.8 * estimate.quota)) {
                 const tx2 = db.transaction(STORE, 'readwrite');
-                const cursor = tx2.objectStore(STORE).index('t').openCursor(null, 'prev');
+                const cursor = tx2.objectStore(STORE).index('t').openCursor(null, 'next');
                 let deleted = 0;
                 cursor.onsuccess = () => {
                   const c = cursor.result;
