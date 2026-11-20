@@ -30,6 +30,12 @@ const YIELD_MAT = new THREE.MeshStandardMaterial({ color: 0xf2f2f2, roughness: 0
 const POLE_GEO = new THREE.CylinderGeometry(0.05, 0.05, 2.4, 6);
 const STOP_GEO = new THREE.CylinderGeometry(0.38, 0.38, 0.03, 8);
 const YIELD_GEO = new THREE.CylinderGeometry(0.45, 0.45, 0.03, 3);
+const HEAD_MAT = new THREE.MeshStandardMaterial({ color: 0x1a1a1a, roughness: 0.7 });
+const HEAD_GEO = new THREE.BoxGeometry(0.35, 1.0, 0.3);
+const LAMP_GEO = new THREE.CircleGeometry(0.11, 12);
+const LAMP_OFF = new THREE.MeshBasicMaterial({ color: 0x222222 });
+const LAMP_ON: Record<SignalState, THREE.MeshBasicMaterial> = { red: new THREE.MeshBasicMaterial({ color: 0xff2a1a }), amber: new THREE.MeshBasicMaterial({ color: 0xffb000 }), green: new THREE.MeshBasicMaterial({ color: 0x20e070 }) };
+const LAMP_ORDER: SignalState[] = ['red', 'amber', 'green'];
 
 /** 60 s cycle: green 27 s, amber 3 s, red 30 s. Roads running mostly north-south are half a cycle from east-west ones; signals in the same 120 m cell share an offset so one junction stays consistent. */
 export function signalState(x: number, z: number, compass: number, timeS: number): SignalState {
@@ -42,13 +48,36 @@ export function signalState(x: number, z: number, compass: number, timeS: number
 export class TrafficControls {
   readonly group = new THREE.Group();
   private byTile = new Map<string, { list: PlacedControl[]; meshes: THREE.Object3D[] }>();
+  private signals: { key: string; c: PlacedControl; lamps: THREE.Mesh[] }[] = [];
 
   setTile(key: string, controls: OsmControl[], place: PlaceFn): void {
     this.removeTile(key);
     const list: PlacedControl[] = controls.map((c) => ({ id: c.id, kind: c.kind, ...place(c.lat, c.lon) }));
     const meshes: THREE.Object3D[] = [];
     for (const c of list) {
-      if (c.kind === 'signals') continue;
+      if (c.kind === 'signals') {
+        const g = new THREE.Group();
+        g.position.set(c.x, c.y, c.z);
+        g.rotation.y = Math.atan2(c.dirX, c.dirZ);
+        const pole = new THREE.Mesh(POLE_GEO, POLE_MAT);
+        pole.scale.y = 2.3;
+        pole.position.set(c.halfW + 0.8, 2.76, 0);
+        const head = new THREE.Mesh(HEAD_GEO, HEAD_MAT);
+        head.position.y = 5.4;
+        g.add(pole, head);
+        const lamps: THREE.Mesh[] = [];
+        for (const face of [1, -1]) for (let k = 0; k < 3; k++) {
+          const lamp = new THREE.Mesh(LAMP_GEO, LAMP_OFF);
+          lamp.position.set(0, 5.75 - k * 0.33, face * 0.16);
+          lamp.rotation.y = face > 0 ? 0 : Math.PI;
+          g.add(lamp);
+          lamps.push(lamp);
+        }
+        this.group.add(g);
+        meshes.push(g);
+        this.signals.push({ key, c, lamps });
+        continue;
+      }
       for (const side of [1, -1]) {
         const g = new THREE.Group();
         const off = side * (c.halfW + 1.2);
@@ -70,6 +99,7 @@ export class TrafficControls {
   removeTile(key: string): void {
     const t = this.byTile.get(key);
     if (!t) return;
+    this.signals = this.signals.filter((s) => s.key !== key);
     for (const m of t.meshes) this.group.remove(m);
     this.byTile.delete(key);
   }
@@ -106,6 +136,16 @@ export class TrafficControls {
       pz = points[i].z;
     }
     return best;
+  }
+
+  update(timeS: number): void {
+    for (const s of this.signals) {
+      const st = signalState(s.c.x, s.c.z, Math.atan2(s.c.dirX, -s.c.dirZ), timeS);
+      s.lamps.forEach((m, i) => {
+        const want = LAMP_ORDER[i % 3];
+        m.material = want === st ? LAMP_ON[want] : LAMP_OFF;
+      });
+    }
   }
 
   dispose(): void {
