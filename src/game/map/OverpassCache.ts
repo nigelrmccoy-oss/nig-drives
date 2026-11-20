@@ -150,6 +150,7 @@ export async function cachedDem(url: string, signal: AbortSignal): Promise<Blob>
   let bytes: Uint8Array;
   if (Array.isArray(old.data)) {
     bytes = new Uint8Array(old.data);
+    void cachePut(key, { fmt: 'png64', b64: toB64(bytes) }).catch(() => undefined);
   } else if (old.data && typeof old.data === 'object' && 'fmt' in old.data && old.data.fmt === 'png64' && 'b64' in old.data) {
     bytes = fromB64(old.data.b64 as string);
   } else {
