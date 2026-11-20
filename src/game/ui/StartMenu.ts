@@ -39,7 +39,7 @@ export interface StartSelection {
   assists: AssistPrefs;
   /** v1.5.0b: compiled from the active driver's garage car (tyres/parts/setup). */
   build?: CarBuild;
-  startMode?: 'city' | 'home';
+  startMode?: 'city' | 'home' | 'slew';
   destQuery?: string;
 }
 
@@ -63,7 +63,7 @@ export class StartMenu {
   private quality: QualityLevel = loadQualityLevel();
   private assists: AssistPrefs = loadAssistPrefs();
   private compound: CompoundId = 'all_season';
-  private startMode: 'city' | 'home' = 'city';
+  private startMode: 'city' | 'home' | 'slew' = 'city';
   private onStart: (sel: StartSelection) => void;
   onTune: ((id: VehicleId) => void) | null = null;
   onOptions: (() => void) | null = null;
@@ -238,6 +238,10 @@ export class StartMenu {
           <button type="button" class="choice ${this.startMode === 'home' ? 'selected' : ''}" data-start="home" ${loadSettings().home ? '' : 'disabled title="Set a home address first"'}>
             <strong>Home</strong>
             <span>Start at your saved home address</span>
+          </button>
+          <button type="button" class="choice ${this.startMode === 'slew' ? 'selected' : ''}" data-start="slew">
+            <strong>Pick with slew</strong>
+            <span>Fly to any spot on the map</span>
           </button>
         </div>
         <div class="input-row">
