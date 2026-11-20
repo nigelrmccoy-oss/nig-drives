@@ -9,6 +9,7 @@ import type { OsmNode } from './OverpassClient';
 import { WaterMap, assembleRings, type AreaClass, type AreaSample } from './WaterMap';
 import { isWaterTags, type OsmArea } from './OverpassClient';
 import { StreetLabels } from './StreetLabels';
+import { TrafficControls } from './TrafficControls';
 import { ElevationSampler } from './ElevationSampler';
 import { effectiveGrip, profileForKind, type SurfaceKind, type SurfaceProfile } from './RoadSurface';
 import {
@@ -243,6 +244,7 @@ export class TileManager {
   private disposed = false;
   private fetchGen = 0;
   readonly streetLabels = new StreetLabels();
+  readonly controls = new TrafficControls();
 
   constructor(
     scene: THREE.Scene,
@@ -303,6 +305,7 @@ export class TileManager {
     this.ground.name = 'ground-fallback';
     scene.add(this.ground);
     scene.add(this.streetLabels.group);
+    scene.add(this.controls.group);
     for (const sampler of [this.elevation, this.midElevation, this.coarseElevation]) {
       sampler.onTileLoaded(() => {
         this.demDirty = true;
@@ -1013,6 +1016,7 @@ export class TileManager {
     for (const id of entry.wayIds) this.seenWayIds.delete(id);
     for (const id of entry.buildingIds) this.seenBuildingIds.delete(id);
 
+    this.controls.removeTile(key);
     this.tiles.delete(key);
     this.rebuildCenterlineIndex();
     for (const n of neighbours) void this.reclaimSharedWays(n);
@@ -2234,6 +2238,8 @@ export class TileManager {
     this.builder.dispose();
     this.buildings.dispose();
     this.streetLabels.dispose();
+    this.controls.dispose();
+    this.scene.remove(this.controls.group);
     this.elevation.dispose();
     this.coarseElevation.dispose();
     this.midElevation.dispose();
