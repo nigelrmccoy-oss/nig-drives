@@ -117,20 +117,47 @@ export async function clearMapCache(): Promise<void> {
 }
 
 const refreshing = new Set<string>();
+
+function toB64(bytes: Uint8Array): string {
+  let b64 = '';
+  for (let i = 0; i < bytes.length; i += 32 * 1024) {
+    const chunk = bytes.subarray(i, i + 32 * 1024);
+    b64 += String.fromCharCode(...chunk);
+  }
+  return btoa(b64);
+}
+
+function fromB64(s: string): Uint8Array {
+  const bin = atob(s);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) {
+    bytes[i] = bin.charCodeAt(i);
+  }
+  return bytes;
+}
+
 export async function cachedDem(url: string, signal: AbortSignal): Promise<Blob> {
   const key = `dem:${url}`;
-  const old = await cacheGet<number[]>(key);
+  const old = await cacheGet<unknown>(key);
   const download = async () => {
     const res = await fetch(url, { signal });
     if (!res.ok) throw new Error(`DEM ${res.status}`);
     const blob = await res.blob();
-    await cachePut(key, Array.from(new Uint8Array(await blob.arrayBuffer())));
+    await cachePut(key, { fmt: 'png64', b64: toB64(new Uint8Array(await blob.arrayBuffer())) });
     return blob;
   };
   if (!old) return download();
+  let bytes: Uint8Array;
+  if (Array.isArray(old.data)) {
+    bytes = new Uint8Array(old.data);
+  } else if (old.data && typeof old.data === 'object' && 'fmt' in old.data && old.data.fmt === 'png64' && 'b64' in old.data) {
+    bytes = fromB64(old.data.b64 as string);
+  } else {
+    return download();
+  }
   if (old.ageMs > 30 * 86400_000 && navigator.onLine && !refreshing.has(key)) {
     refreshing.add(key);
     void download().catch(() => undefined).finally(() => refreshing.delete(key));
   }
-  return new Blob([new Uint8Array(old.data)], { type: 'image/png' });
+  return new Blob([new Uint8Array(bytes)], { type: 'image/png' });
 }
