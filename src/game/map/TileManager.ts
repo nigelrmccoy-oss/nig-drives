@@ -58,9 +58,9 @@ const REHEIGHT_CHECK_S = 0.75;
 /** Coarse DEM zoom used as a stand-in while fine tiles stream (never "last known"). */
 const COARSE_DEM_ZOOM = 11;
 /** Cap queued + loading tiles to avoid memory / Overpass storms. */
-const MAX_PENDING_TILES = 12;
+const MAX_PENDING_TILES = 40;
 /** Max tiles kept loaded (Chebyshev neighborhood soft cap). */
-const MAX_LOADED_TILES = 36;
+const MAX_LOADED_TILES = 49;
 /** v1.3.4: OSM-dry shore cells the DEM had sunk are lifted to at least this far above the lake. */
 const SHORE_LAND_M = 0.3;
 /**
@@ -847,12 +847,7 @@ export class TileManager {
 
     const ll = this.origin.toLatLon(playerX, playerZ);
     const { tx, ty } = latLonToTile(ll.lat, ll.lon);
-
-    for (let dy = -LOAD_RADIUS; dy <= LOAD_RADIUS; dy++) {
-      for (let dx = -LOAD_RADIUS; dx <= LOAD_RADIUS; dx++) {
-        this.enqueue(tx + dx, ty + dy);
-      }
-    }
+    this.enqueueAround(tx, ty);
 
     for (const [key, entry] of [...this.tiles.entries()]) {
       const dist = Math.max(Math.abs(entry.tx - tx), Math.abs(entry.ty - ty));
@@ -901,6 +896,32 @@ export class TileManager {
     this.water.mesh.position.z = playerZ;
   }
 
+  /** v1.7 playtest: tile the car is in (nearest-first loading). */
+  private curTx = 0;
+  private curTy = 0;
+  /** v1.7 playtest: queue the 5×5 around the car nearest ring first; when the car enters a new tile also queue the next ring on the side it is heading. */
+  private enqueueAround(tx: number, ty: number): void {
+    const first = this.curTx === 0 && this.curTy === 0;
+    const moved = tx !== this.curTx || ty !== this.curTy;
+    const dirX = Math.sign(tx - this.curTx);
+    const dirY = Math.sign(ty - this.curTy);
+    this.curTx = tx;
+    this.curTy = ty;
+    for (let r = 0; r <= LOAD_RADIUS; r++) {
+      for (let dy = -r; dy <= r; dy++) {
+        for (let dx = -r; dx <= r; dx++) {
+          if (Math.max(Math.abs(dx), Math.abs(dy)) === r) this.enqueue(tx + dx, ty + dy);
+        }
+      }
+    }
+    if (first || !moved) return;
+    const R = LOAD_RADIUS + 1;
+    for (let dy = -R; dy <= R; dy++) {
+      for (let dx = -R; dx <= R; dx++) {
+        if (Math.max(Math.abs(dx), Math.abs(dy)) === R && dx * dirX + dy * dirY > 0) this.enqueue(tx + dx, ty + dy);
+      }
+    }
+  }
   /** v1.5.0b: tile groups hidden because a hill crest sits between the eye and the whole tile. */
   private cullClock = 0;
   culledTiles = 0;
@@ -1124,9 +1145,11 @@ export class TileManager {
     if (this.queue.some((q) => q.tx === tx && q.ty === ty)) return;
     const pending = this.queue.length + [...this.tiles.values()].filter((t) => t.loading).length;
     if (pending >= MAX_PENDING_TILES) {
-      // Drop farthest queued (keep nearer to end of queue which are more recent)
-      if (this.queue.length > 0) this.queue.shift();
-      else return;
+      const d = (q: { tx: number; ty: number }) => Math.max(Math.abs(q.tx - this.curTx), Math.abs(q.ty - this.curTy));
+      let far = -1;
+      for (let i = 0; i < this.queue.length; i++) if (far < 0 || d(this.queue[i]) > d(this.queue[far])) far = i;
+      if (far < 0 || d(this.queue[far]) <= d({ tx, ty })) return;
+      this.queue.splice(far, 1);
     }
     this.queue.push({ tx, ty });
   }
@@ -1135,13 +1158,19 @@ export class TileManager {
     if (this.processing || this.disposed) return;
     this.processing = true;
     try {
-      while (this.queue.length > 0 && !this.disposed) {
-        const batch: Array<{ tx: number; ty: number }> = [];
-        while (batch.length < 2 && this.queue.length > 0) {
-          batch.push(this.queue.shift()!);
+      const worker = async (): Promise<void> => {
+        while (this.queue.length > 0 && !this.disposed) {
+          let best = 0;
+          for (let i = 1; i < this.queue.length; i++) {
+            const a = this.queue[i];
+            const b = this.queue[best];
+            if (Math.max(Math.abs(a.tx - this.curTx), Math.abs(a.ty - this.curTy)) < Math.max(Math.abs(b.tx - this.curTx), Math.abs(b.ty - this.curTy))) best = i;
+          }
+          const t = this.queue.splice(best, 1)[0];
+          await this.loadTile(t.tx, t.ty);
         }
-        await Promise.all(batch.map((t) => this.loadTile(t.tx, t.ty)));
-      }
+      };
+      await Promise.all([worker(), worker(), worker()]);
     } finally {
       this.processing = false;
     }
