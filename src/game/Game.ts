@@ -579,6 +579,7 @@ export class Game {
     if (this.input.consumeTelemetryPlus()) this.telemetryPlus.toggle();
     if (this.input.consumeMapToggle()) this.minimap.toggle();
     if (this.input.consumePanelToggle()) this.drivePanel.toggle();
+    this.tiles.controls.update(performance.now() / 1000);
     if (this.input.consumeSimFaster()) {
       this.simSpeed = Math.min(this.simSpeed * 2, 16);
       this.hud.setStatus(`Sim speed ${this.simSpeed}×`);
