@@ -29,6 +29,16 @@ export interface OsmControl {
   lon: number;
 }
 
+/** v1.7: motorway exit (OSM highway=motorway_junction node). */
+export interface OsmExit {
+  id: number;
+  lat: number;
+  lon: number;
+  /** Exit number (ref), '' if none. */
+  ref: string;
+  /** Junction name or exit:to, '' if none. */
+  name: string;
+}
 interface ParsedTile {
   ways: OsmWay[];
   buildings: OsmWay[];
@@ -36,6 +46,8 @@ interface ParsedTile {
   barriers?: OsmWay[];
   /** v1.7: traffic control nodes (absent in pre-1.7 cache entries). */
   controls?: OsmControl[];
+  /** v1.7: motorway exits (absent in pre-1.7 cache entries). */
+  exits?: OsmExit[];
   areas: OsmArea[];
   /** Water multipolygons touching the tile, small enough to fetch in full. */
   relationIds: number[];
@@ -118,6 +130,7 @@ function buildQuery(south: number, west: number, north: number, east: number): s
   way["landuse"~"^(forest|meadow|farmland|recreation_ground|cemetery|village_green)$"](${s},${w},${n},${e});
   way["natural"~"^(wood|scrub)$"](${s},${w},${n},${e});
   node["highway"~"^(stop|traffic_signals|give_way)$"](${s},${w},${n},${e});
+  node["highway"="motorway_junction"](${s},${w},${n},${e});
 );
 out geom;
 relation["natural"="water"](${s},${w},${n},${e});
@@ -759,6 +772,7 @@ function parseTile(data: OverpassJson): ParsedTile {
   const areas: OsmArea[] = [];
   const relationIds: number[] = [];
   const controls: OsmControl[] = [];
+  const exits: OsmExit[] = [];
   for (const el of data.elements ?? []) {
     const tags = el.tags ?? {};
     if (el.type === 'relation') {
@@ -769,6 +783,10 @@ function parseTile(data: OverpassJson): ParsedTile {
       continue;
     }
     if (el.type === 'node') {
+      if (tags.highway === 'motorway_junction') {
+        if (Number.isFinite(el.lat) && Number.isFinite(el.lon)) exits.push({ id: el.id, lat: el.lat as number, lon: el.lon as number, ref: tags.ref ?? '', name: tags.name ?? tags['exit:to'] ?? '' });
+        continue;
+      }
       const k = tags.highway === 'traffic_signals' ? 'signals' : tags.highway === 'stop' ? 'stop' : tags.highway === 'give_way' ? 'give_way' : null;
       if (k && Number.isFinite(el.lat) && Number.isFinite(el.lon)) controls.push({ id: el.id, kind: k, lat: el.lat as number, lon: el.lon as number });
       continue;
@@ -786,7 +804,7 @@ function parseTile(data: OverpassJson): ParsedTile {
     buildings.sort((a, b) => footprintScore(b) - footprintScore(a));
     buildings.length = 520;
   }
-  return { ways, buildings, barriers, areas, relationIds, controls };
+  return { ways, buildings, barriers, areas, relationIds, controls, exits };
 }
 
 export interface ShoreWays {
