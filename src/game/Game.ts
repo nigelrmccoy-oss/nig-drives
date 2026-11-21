@@ -47,6 +47,8 @@ export interface GameStartOptions {
   build?: CarBuild;
   /** v1.6.0: start mode (city = normal spawn, home = spawn at last saved home, slew = start in slew mode). */
   startMode?: 'city' | 'home' | 'slew';
+  /** v1.7: start here instead of the city centre (Continue, world recentre); wins over ?spawn=. */
+  at?: { lat: number; lon: number; headingDeg?: number };
 }
 
 export class Game {
@@ -240,6 +242,15 @@ export class Game {
         city.name = 'Custom spawn';
         city.region = `${spawn.lat.toFixed(3)}, ${spawn.lon.toFixed(3)}`;
       }
+    }
+    const at: { lat: number; lon: number; headingDeg?: number } | undefined = opts.at ?? (opts.startMode === 'home' ? loadSettings().home : undefined);
+    if (at && Number.isFinite(at.lat) && Number.isFinite(at.lon)) {
+      city.lat = at.lat;
+      city.lon = at.lon;
+      if (at.headingDeg !== undefined && Number.isFinite(at.headingDeg)) city.headingDeg = at.headingDeg;
+      const near = nearestPlace(at.lat, at.lon);
+      city.name = near ? near.name : 'Home';
+      city.region = near ? near.region : at.lat.toFixed(3) + ', ' + at.lon.toFixed(3);
     }
     this.cityName = city.name;
     this.region = city.region;
