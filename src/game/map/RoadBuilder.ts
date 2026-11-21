@@ -738,6 +738,8 @@ roughnessFactor = mix(roughnessFactor, 0.08, nigPuddle);`,
 
     if (pw.structure === 'bridge') acc.bridgeGeos.push(...buildBridgeSides(cleaned, width, 1.3));
     if (pw.structure === 'bridge') acc.bridgeGeos.push(...buildBridgePiers(cleaned, width, 1.3, ctx.groundAt));
+    /* v1.7: 0.9 m concrete parapets along both deck edges (the side walls raised above the deck) */
+    if (pw.structure === 'bridge') acc.bridgeGeos.push(...buildBridgeSides(cleaned.map((p) => new THREE.Vector3(p.x, p.y + 0.9, p.z)), width, 0.9));
 
     // Center dashed lane + edge paint for paved 2-lane+ roads (incl. fallback residential)
     if (paved && width >= 5.2) {
