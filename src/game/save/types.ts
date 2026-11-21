@@ -114,6 +114,8 @@ export interface GlobalSettings {
   lastCityId?: string;
   /** v1.6: nav home (start point option). */
   home?: { lat: number; lon: number; label: string };
+  /** v1.7: where the last drive was (Continue on the start menu). */
+  lastDrive?: { lat: number; lon: number; headingDeg: number; label: string; savedAt: string };
   /** Keyboard rebinds (action → primary KeyboardEvent.code). */
   bindings?: Record<string, string>;
   /** v1.5.0c: gamepad rebinds (PadAction → PadInput or null = unbound). Validated on read; see input/padBindings.ts. */
