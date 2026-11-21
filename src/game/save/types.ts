@@ -118,4 +118,16 @@ export interface GlobalSettings {
   bindings?: Record<string, string>;
   /** v1.5.0c: gamepad rebinds (PadAction → PadInput or null = unbound). Validated on read; see input/padBindings.ts. */
   padBindings?: Record<string, unknown>;
+  /** v1.7: Gamepad.index to drive with; undefined or -1 = first connected pad. */
+  padIndex?: number;
+  /** v1.7: steering stick deadzone 0–0.3 (default 0.08). */
+  steerDeadzone?: number;
+  /** v1.7: steering response 0.5–2 (1 = linear, higher = quicker near centre). */
+  steerSensitivity?: number;
+  /** v1.7: Electron disk map cache cap in GB; 0 = unlimited (default 16). */
+  mapCapGb?: number;
+  /** v1.7: turn aerial imagery on when a drive starts. */
+  aerialOnStart?: boolean;
+  /** v1.7: first-drive hints already shown. */
+  firstDriveHintsDone?: boolean;
 }
