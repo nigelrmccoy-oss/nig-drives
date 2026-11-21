@@ -363,6 +363,7 @@ export class Game {
         route.instructions,
         dest.label,
       );
+      tiles.prefetchRoute(nav.points);
       this.hud.setStatus('Route to ' + dest.label + ': ' + (route.lengthM / 1000).toFixed(1) + ' km · O for autopilot');
     } catch {
       this.hud.setStatus('Route unavailable (offline?)');
