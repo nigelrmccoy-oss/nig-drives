@@ -245,8 +245,8 @@ export class StartMenu {
           </button>
         </div>
         <div class="input-row">
-          <input type="text" id="home-input" placeholder="Home address" value="${loadSettings().home?.label ?? ''}" ${this.startMode !== 'home' ? 'disabled' : ''}>
-          <button type="button" id="home-save" ${this.startMode !== 'home' ? 'disabled' : ''}>Save home</button>
+          <input type="text" id="home-input" placeholder="Home address" value="${loadSettings().home?.label ?? ''}">
+          <button type="button" id="home-save">Save home</button>
         </div>
         <div class="input-row">
           <input type="text" id="dest-input" placeholder="Destination address (optional)">
@@ -330,6 +330,14 @@ export class StartMenu {
       });
     });
 
+    this.root.querySelectorAll('[data-start]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        if ((btn as HTMLButtonElement).disabled) return;
+        this.startMode = (btn as HTMLElement).dataset.start as 'city' | 'home' | 'slew';
+        this.root.querySelectorAll('[data-start]').forEach((b) => b.classList.remove('selected'));
+        btn.classList.add('selected');
+      });
+    });
     this.root.querySelector('#dyno-btn')!.addEventListener('click', () => {
       openDyno(this.root, this.vehicle);
     });
