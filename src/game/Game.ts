@@ -28,6 +28,7 @@ import { Splash } from './visuals/Splash';
 import { routeProgress, clearRoute, nav, setRoute } from './nav/route';
 import { geocode, fetchRoute, hasTomTomKey } from './nav/tomtom';
 import { DrivePanel } from './ui/DrivePanel';
+import { signalState } from './map/TrafficControls';
 
 /** v1.3.4: seconds in water before the car is put back on the last dry road point. */
 const WATER_RESET_S = 2.2;
@@ -95,6 +96,12 @@ export class Game {
   private slewOn = false;
   private slewRateIdx = 2;
   private simSpeed = 1;
+  private stopDoneId = -1;
+  private stopWaitS = 0;
+  private autoDriver = {
+    stopDistM: Infinity,
+    capKmh: Infinity,
+  };
   constructor(parent: HTMLElement) {
     this.slewRateIdx = Math.min(Math.max(0, this.slewRateIdx), SLEW_RATES.length - 1);
     this.quality = QUALITY[loadQualityLevel()];
@@ -634,6 +641,26 @@ export class Game {
     }
 
     const v = this.vehicle;
+    const ctl = this.tiles.controls.nextOnRoute(nav.points, nav.lastIndex, v.position.x, v.position.z, 80);
+    this.autoDriver.stopDistM = Infinity;
+    this.autoDriver.capKmh = Infinity;
+    if (ctl) {
+      if (ctl.c.kind === 'signals') {
+        const st = signalState(ctl.c.x, ctl.c.z, v.getCompassHeading(), performance.now() / 1000);
+        if (st === 'red' || (st === 'amber' && ctl.distM > 15)) this.autoDriver.stopDistM = ctl.distM;
+      } else if (ctl.c.kind === 'stop' && ctl.c.id !== this.stopDoneId) {
+        this.autoDriver.stopDistM = ctl.distM;
+        if (ctl.distM < 10 && v.speed < 0.3) {
+          this.stopWaitS += dt;
+          if (this.stopWaitS > 2) {
+            this.stopDoneId = ctl.c.id;
+            this.stopWaitS = 0;
+          }
+        }
+      } else if (ctl.c.kind === 'give_way' && ctl.distM < 40) {
+        this.autoDriver.capKmh = 20;
+      }
+    }
     const surface = this.tiles.sampleSurface(v.position.x, v.position.z, v.position.y);
     // v1.3.2: ground under the four wheels → body pitch/roll + gravity along the grade
     const contact = this.sampleWheelContacts(v, surface.height, dt);
