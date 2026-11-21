@@ -10,6 +10,7 @@ import { WaterMap, assembleRings, type AreaClass, type AreaSample } from './Wate
 import { isWaterTags, type OsmArea } from './OverpassClient';
 import { StreetLabels } from './StreetLabels';
 import { TrafficControls } from './TrafficControls';
+import { ExitSigns } from './ExitSigns';
 import { ElevationSampler } from './ElevationSampler';
 import { effectiveGrip, profileForKind, type SurfaceKind, type SurfaceProfile } from './RoadSurface';
 import {
@@ -245,6 +246,7 @@ export class TileManager {
   private fetchGen = 0;
   readonly streetLabels = new StreetLabels();
   readonly controls = new TrafficControls();
+  readonly exits = new ExitSigns();
 
   constructor(
     scene: THREE.Scene,
@@ -306,6 +308,7 @@ export class TileManager {
     scene.add(this.ground);
     scene.add(this.streetLabels.group);
     scene.add(this.controls.group);
+    scene.add(this.exits.group);
     for (const sampler of [this.elevation, this.midElevation, this.coarseElevation]) {
       sampler.onTileLoaded(() => {
         this.demDirty = true;
@@ -1017,6 +1020,7 @@ export class TileManager {
     for (const id of entry.buildingIds) this.seenBuildingIds.delete(id);
 
     this.controls.removeTile(key);
+    this.exits.removeTile(key);
     this.tiles.delete(key);
     this.rebuildCenterlineIndex();
     for (const n of neighbours) void this.reclaimSharedWays(n);
@@ -1388,6 +1392,15 @@ export class TileManager {
       const fb = this.tiles.get('fallback')!;
       this.unloadTile('fallback', fb);
     }
+    this.exits.setTile(key, result.exits ?? [], result.ways, (lat, lon) => {
+      const p = this.origin.toLocal(lat, lon);
+      const hit = this.roadIndex.nearest(p.x, p.z, 15);
+      if (!hit) return { x: p.x, y: this.getHeight(p.x, p.z), z: p.z, dirX: 1, dirZ: 0, halfW: 6 };
+      const a = hit.line.points[hit.i];
+      const b = hit.line.points[hit.i + 1] ?? a;
+      const len = Math.hypot(b.x - a.x, b.z - a.z) || 1;
+      return { x: hit.x, y: hit.y, z: hit.z, dirX: (b.x - a.x) / len, dirZ: (b.z - a.z) / len, halfW: (hit.line.width ?? 6) / 2 };
+    });
     this.controls.setTile(key, result.controls ?? [], (lat, lon) => {
       const p = this.origin.toLocal(lat, lon);
       const hit = this.roadIndex.nearest(p.x, p.z, 15);
@@ -2292,6 +2305,8 @@ export class TileManager {
     this.streetLabels.dispose();
     this.controls.dispose();
     this.scene.remove(this.controls.group);
+    this.exits.dispose();
+    this.scene.remove(this.exits.group);
     this.elevation.dispose();
     this.coarseElevation.dispose();
     this.midElevation.dispose();
