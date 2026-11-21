@@ -874,7 +874,7 @@ export class Game {
     });
     this.telemetryPlus.update(dt, this.vehicle);
 
-    this.minimap.draw(lines, this.vehicle.position.x, this.vehicle.position.z, this.vehicle.getCompassHeading());
+    this.minimap.draw(lines, this.vehicle.position.x, this.vehicle.position.z, this.vehicle.getCompassHeading(), nav.active ? nav.points : undefined);
 
     this.post.render();
     this.raf = requestAnimationFrame(this.frame);
