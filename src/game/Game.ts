@@ -942,7 +942,7 @@ export class Game {
     });
     this.telemetryPlus.update(dt, this.vehicle);
 
-    this.minimap.draw(lines, this.vehicle.position.x, this.vehicle.position.z, this.vehicle.getCompassHeading(), nav.active ? nav.points : undefined);
+    this.minimap.draw(lines, this.vehicle.position.x, this.vehicle.position.z, this.vehicle.getCompassHeading(), nav.active ? nav.points : undefined, this.tiles.loadingBounds());
 
     if (!this.recentring && !this.autopilotOn && !this.slewOn && Math.abs(this.vehicle.speed) < 0.5 && this.tiles.pendingTiles() === 0 && Math.hypot(this.vehicle.position.x, this.vehicle.position.z) > RECENTRE_M) {
       window.setTimeout(() => void this.recentreWorld(), 0);
