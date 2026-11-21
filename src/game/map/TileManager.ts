@@ -1489,6 +1489,49 @@ export class TileManager {
     };
   }
 
+  /** v1.7: tiles along a planned route still to warm in the map cache. */
+  private prefetchList: Array<{ tx: number; ty: number }> = [];
+  private prefetching = false;
+  /** v1.7: warm the map cache (Overpass answers only, nothing is built) for up to 250 tiles along a route, in route order, one request at a time and only while no visible tile is waiting. */
+  prefetchRoute(points: Array<{ x: number; z: number }>): void {
+    const seen = new Set<string>();
+    const list: Array<{ tx: number; ty: number }> = [];
+    for (let i = 0; i < points.length && list.length < 250; i++) {
+      const a = points[i];
+      const b = points[Math.min(i + 1, points.length - 1)];
+      const steps = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / 200));
+      for (let s = 0; s < steps && list.length < 250; s++) {
+        const ll = this.origin.toLatLon(a.x + ((b.x - a.x) * s) / steps, a.z + ((b.z - a.z) * s) / steps);
+        const t = latLonToTile(ll.lat, ll.lon);
+        const key = tileKey(t.tx, t.ty);
+        if (seen.has(key) || this.tiles.has(key)) continue;
+        seen.add(key);
+        list.push(t);
+      }
+    }
+    this.prefetchList = list;
+    void this.pumpPrefetch();
+  }
+  private async pumpPrefetch(): Promise<void> {
+    if (this.prefetching) return;
+    this.prefetching = true;
+    try {
+      while (this.prefetchList.length > 0 && !this.disposed) {
+        if (this.pendingTiles() > 0) {
+          await new Promise((r) => setTimeout(r, 2000));
+          continue;
+        }
+        const t = this.prefetchList.shift()!;
+        const key = tileKey(t.tx, t.ty);
+        if (this.tiles.has(key)) continue;
+        const b = tileBounds(t.tx, t.ty);
+        await this.client.fetchTile(key, b.south, b.west, b.north, b.east, undefined, undefined, false, () => !this.disposed).catch(() => undefined);
+      }
+    } finally {
+      this.prefetching = false;
+    }
+  }
+
   /** Number of tiles queued or currently loading. */
   pendingTiles(): number {
     return this.queue.length + [...this.tiles.values()].filter((t) => t.loading).length;
