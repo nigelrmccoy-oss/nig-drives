@@ -35,6 +35,8 @@ import { signalState } from './map/TrafficControls';
 const WATER_RESET_S = 2.2;
 /** Car "radius" for building push-out (m). */
 const CAR_COLLIDE_R = 1.3;
+/** v1.7 floating origin: when the car is stopped this far (m) from the map origin, the world is rebuilt around it. */
+const RECENTRE_M = 5000;
 
 export interface GameStartOptions {
   vehicle: VehicleId;
@@ -102,6 +104,8 @@ export class Game {
   private slewRateIdx = 2;
   private simSpeed = 1;
   private lastDriveAcc = 0;
+  private lastOpts: GameStartOptions | null = null;
+  private recentring = false;
   private stopDoneId = -1;
   private stopWaitS = 0;
   private autoDriver = new AutoDriver();
@@ -219,6 +223,7 @@ export class Game {
   }
 
   async start(opts: GameStartOptions): Promise<void> {
+    this.lastOpts = opts;
     this.stopLoop();
     this.clearWorld();
     if (opts.quality && opts.quality !== this.quality.level) {
@@ -520,6 +525,37 @@ export class Game {
     const order = Object.keys(AP_PROFILES) as Array<keyof typeof AP_PROFILES>;
     this.autoDriver.profile = order[(order.indexOf(this.autoDriver.profile) + 1) % order.length];
     this.hud.setStatus('Autopilot profile: ' + AP_PROFILES[this.autoDriver.profile].label);
+  }
+
+  /** v1.7 floating origin: restart the world centred on the stopped car (same car, pose and route), so float precision stays good on long drives. */
+  private async recentreWorld(): Promise<void> {
+    const v = this.vehicle;
+    const tiles = this.tiles;
+    const opts = this.lastOpts;
+    if (!v || !tiles || !opts || this.recentring) return;
+    this.recentring = true;
+    try {
+      const here = tiles.origin.toLatLon(v.position.x, v.position.z);
+      const headingDeg = (v.getCompassHeading() * 180) / Math.PI;
+      const from = nav.lastIndex;
+      const route = nav.active ? { pts: nav.points.slice(from).map((p) => tiles.origin.toLatLon(p.x, p.z)), ins: nav.instructions.filter((i) => i.pointIndex >= from).map((i) => ({ pointIndex: i.pointIndex - from, message: i.message })), label: nav.destLabel, } : null;
+      this.hud.setStatus('Recentring the map…');
+      await this.start({ ...opts, startMode: 'city', destQuery: undefined, at: { lat: here.lat, lon: here.lon, headingDeg } });
+      const t2 = this.tiles;
+      if (route && t2) {
+        setRoute(
+          route.pts.map((p) => {
+            const l = t2.origin.toLocal(p.lat, p.lon);
+            return { x: l.x, z: l.z };
+          }),
+          route.ins,
+          route.label,
+        );
+      }
+      this.hud.setStatus('Map recentred');
+    } finally {
+      this.recentring = false;
+    }
   }
 
   /** v1.7: remember where the car is, for Continue on the start menu. */
@@ -908,6 +944,9 @@ export class Game {
 
     this.minimap.draw(lines, this.vehicle.position.x, this.vehicle.position.z, this.vehicle.getCompassHeading(), nav.active ? nav.points : undefined);
 
+    if (!this.recentring && !this.autopilotOn && !this.slewOn && Math.abs(this.vehicle.speed) < 0.5 && this.tiles.pendingTiles() === 0 && Math.hypot(this.vehicle.position.x, this.vehicle.position.z) > RECENTRE_M) {
+      window.setTimeout(() => void this.recentreWorld(), 0);
+    }
     this.post.render();
     this.raf = requestAnimationFrame(this.frame);
   };
