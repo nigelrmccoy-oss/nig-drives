@@ -48,6 +48,8 @@ export class AutoDriver implements DriverInput {
   brakeAxis = 0;
   analog = true;
   profile: ApProfile = 'standard';
+  stopDistM = Infinity;
+  capKmh = Infinity;
 
   consumeGearUp(): boolean {
     return false;
@@ -86,8 +88,9 @@ export class AutoDriver implements DriverInput {
     this.steer = pursuitSteer(x, z, compass, speedMs, points, fromIndex);
     const roadLimitMs = roadLimitKmh / 3.6 * p.limitMul;
     const curveLimit = Math.sqrt(p.latG * 9.81 / Math.max(maxK, 1e-4));
-    const stopLimit = Math.sqrt(2 * 2.5 * Math.max(0, distToEndM - 5));
-    const target = Math.min(roadLimitMs, curveLimit, stopLimit);
+    const stopLimit = Math.sqrt(2 * 2.5 * Math.max(0, Math.min(distToEndM, this.stopDistM) - 5));
+    let target = Math.min(roadLimitMs, curveLimit, stopLimit);
+    target = Math.min(target, this.capKmh / 3.6);
     this.throttle = clamp((target - speedMs) * 0.3, 0, p.accel);
     this.brakeAxis = clamp((speedMs - target) * 0.25, 0, 1);
     this.forward = this.throttle > 0.5;
