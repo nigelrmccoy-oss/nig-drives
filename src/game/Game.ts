@@ -28,6 +28,7 @@ import { Splash } from './visuals/Splash';
 import { routeProgress, clearRoute, nav, setRoute } from './nav/route';
 import { geocode, fetchRoute, hasTomTomKey } from './nav/tomtom';
 import { DrivePanel } from './ui/DrivePanel';
+import { AutoDriver, AP_PROFILES } from './nav/autopilot';
 import { signalState } from './map/TrafficControls';
 
 /** v1.3.4: seconds in water before the car is put back on the last dry road point. */
@@ -98,10 +99,7 @@ export class Game {
   private simSpeed = 1;
   private stopDoneId = -1;
   private stopWaitS = 0;
-  private autoDriver = {
-    stopDistM: Infinity,
-    capKmh: Infinity,
-  };
+  private autoDriver = new AutoDriver();
   constructor(parent: HTMLElement) {
     this.slewRateIdx = Math.min(Math.max(0, this.slewRateIdx), SLEW_RATES.length - 1);
     this.quality = QUALITY[loadQualityLevel()];
@@ -156,8 +154,8 @@ export class Game {
         this.autopilotOn = false;
         this.hud.setStatus('Route cleared');
       },
-      toggleAutopilot: () => { this.autopilotOn = !this.autopilotOn; },
-      cycleProfile: () => { this.simSpeed = this.simSpeed * 2 > 16 ? 1 : this.simSpeed * 2; },
+      toggleAutopilot: () => this.toggleAutopilot(),
+      cycleProfile: () => this.cycleAutopilotProfile(),
       setMinimapSize: (px) => this.minimap.setSize(px),
       simSpeed: (dir) => {
         this.simSpeed = dir > 0 ? Math.min(this.simSpeed * 2, 16) : Math.max(this.simSpeed / 2, 1);
@@ -491,6 +489,22 @@ export class Game {
     this.hud.setStatus('Reset to the last dry road point');
   }
 
+  /** v1.7: O key and the Drive panel. */
+  private toggleAutopilot(): void {
+    if (!this.autopilotOn && !nav.active) {
+      this.hud.setStatus('Autopilot needs a route: press Tab and set a destination');
+      return;
+    }
+    this.autopilotOn = !this.autopilotOn;
+    this.hud.setStatus(this.autopilotOn ? 'Autopilot on (' + AP_PROFILES[this.autoDriver.profile].label + ')' : 'Autopilot off');
+  }
+  /** v1.7: K key and the Drive panel. */
+  private cycleAutopilotProfile(): void {
+    const order = Object.keys(AP_PROFILES) as Array<keyof typeof AP_PROFILES>;
+    this.autoDriver.profile = order[(order.indexOf(this.autoDriver.profile) + 1) % order.length];
+    this.hud.setStatus('Autopilot profile: ' + AP_PROFILES[this.autoDriver.profile].label);
+  }
+
   private cycleWeather(): void {
     const w = this.env.cycleWeather();
     this.tiles?.setWeatherSurface(w);
@@ -586,6 +600,8 @@ export class Game {
     if (this.input.consumeTelemetryPlus()) this.telemetryPlus.toggle();
     if (this.input.consumeMapToggle()) this.minimap.toggle();
     if (this.input.consumePanelToggle()) this.drivePanel.toggle();
+    if (this.input.consumeAutopilotToggle()) this.toggleAutopilot();
+    if (this.input.consumeAutopilotProfile()) this.cycleAutopilotProfile();
     this.tiles.controls.update(performance.now() / 1000);
     if (this.input.consumeSimFaster()) {
       this.simSpeed = Math.min(this.simSpeed * 2, 16);
@@ -817,7 +833,7 @@ export class Game {
         ],
         navText: nav.active ? 'To ' + nav.destLabel + ': ' + (left / 1000).toFixed(1) + ' km left' : 'No route',
         autopilotOn: this.autopilotOn,
-        profileLabel: 'Standard',
+        profileLabel: AP_PROFILES[this.autoDriver.profile].label,
       });
     }
     this.hintAcc += dt;
