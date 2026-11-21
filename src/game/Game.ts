@@ -49,6 +49,8 @@ export interface GameStartOptions {
   startMode?: 'city' | 'home' | 'slew';
   /** v1.7: start here instead of the city centre (Continue, world recentre); wins over ?spawn=. */
   at?: { lat: number; lon: number; headingDeg?: number };
+  /** v1.7: destination typed on the start menu; routed once the map is up. */
+  destQuery?: string;
 }
 
 export class Game {
@@ -311,6 +313,8 @@ export class Game {
     this.hud.setCameraMode('chase');
     this.hud.setWeather(this.env.weather);
     this.hud.setTime(this.env.getTimeLabel(), this.env.timePaused, this.env.getDayLengthMinutes());
+    // v1.7: route the start-menu destination once the map is up
+    if (opts.destQuery) void this.planRoute(opts.destQuery);
     // v1.3.5 P2-3: compile the world's shaders behind the loading screen
     // (parallel where KHR_parallel_shader_compile exists) instead of in the
     // first frames — that was a ~0.4 s hitch right after spawn.
