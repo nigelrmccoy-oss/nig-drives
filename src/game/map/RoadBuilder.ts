@@ -52,6 +52,8 @@ const YIELD_EVERY = 24;
 interface BatchCtx {
   specs: Map<OsmWay, RoadSpec>;
   gapsByWay: Map<OsmWay, RoadGap[]>;
+  /** v1.7: bare-earth height (relative, same frame as road heights) for bridge piers. */
+  groundAt: (x: number, z: number) => number;
 }
 
 export interface RoadCenterPoint {
@@ -228,6 +230,51 @@ function buildOffsetRibbonGeometry(
     );
   }
   return buildRibbonGeometry(shifted, width, yBias, metricUv);
+}
+
+/** v1.7: concrete piers under a bridge deck every ~28 m (one per 7 m of width), from the ground to the deck underside. Skips spans less than 2.5 m above the ground. */
+function buildBridgePiers(
+  points: THREE.Vector3[],
+  width: number,
+  depth: number,
+  groundAt: (x: number, z: number) => number,
+): THREE.BufferGeometry[] {
+  const out: THREE.BufferGeometry[] = [];
+  if (points.length < 2) return out;
+  let total = 0;
+  for (let i = 1; i < points.length; i++) total += points[i].distanceTo(points[i - 1]);
+  if (total < 30) return out;
+  const cols = Math.max(1, Math.round(width / 7));
+  const defaultDir = new THREE.Vector3(1, 0, 0);
+  let d = 0;
+  let next = 14;
+  for (let i = 1; i < points.length; i++) {
+    const a = points[i - 1];
+    const b = points[i];
+    const seg = b.distanceTo(a);
+    while (seg > 0 && next <= d + seg && next <= total - 14) {
+      const t = (next - d) / seg;
+      const x = a.x + (b.x - a.x) * t;
+      const z = a.z + (b.z - a.z) * t;
+      const top = a.y + (b.y - a.y) * t - depth;
+      const g = groundAt(x, z);
+      const h = top - g;
+      if (Number.isFinite(h) && h > 2.5 && h < 60) {
+        const dir = horizDir(a, b, defaultDir);
+        const nx = -dir.z;
+        const nz = dir.x;
+        for (let c = 0; c < cols; c++) {
+          const off = cols === 1 ? 0 : (c / (cols - 1) - 0.5) * (width - 2);
+          const box = new THREE.BoxGeometry(1.2, h + 0.5, 1.2);
+          box.translate(x + nx * off, g - 0.5 + (h + 0.5) / 2, z + nz * off);
+          out.push(box);
+        }
+      }
+      next += 28;
+    }
+    d += seg;
+  }
+  return out;
 }
 
 /** Vertical side walls + underside for bridge decks so they aren't paper-thin. */
@@ -583,7 +630,11 @@ roughnessFactor = mix(roughnessFactor, 0.08, nigPuddle);`,
       }
       if (list.length) gapsByWay.set(w, list);
     }
-    return { specs, gapsByWay };
+    const groundAt = (x: number, z: number): number => {
+      const ll = env.origin.toLatLon(x, z);
+      return env.heightAt(ll.lat, ll.lon);
+    };
+    return { specs, gapsByWay, groundAt };
   }
 
   private newAccumulator(): RoadAccumulator {
@@ -686,6 +737,7 @@ roughnessFactor = mix(roughnessFactor, 0.08, nigPuddle);`,
     }
 
     if (pw.structure === 'bridge') acc.bridgeGeos.push(...buildBridgeSides(cleaned, width, 1.3));
+    if (pw.structure === 'bridge') acc.bridgeGeos.push(...buildBridgePiers(cleaned, width, 1.3, ctx.groundAt));
 
     // Center dashed lane + edge paint for paved 2-lane+ roads (incl. fallback residential)
     if (paved && width >= 5.2) {
