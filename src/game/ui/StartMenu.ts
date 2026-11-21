@@ -41,6 +41,8 @@ export interface StartSelection {
   build?: CarBuild;
   startMode?: 'city' | 'home' | 'slew';
   destQuery?: string;
+  /** v1.7: Continue: start where the last drive ended. */
+  at?: { lat: number; lon: number; headingDeg?: number };
 }
 
 const CLASS_VARIANTS: Record<VehicleClass, { ids: VehicleId[]; label: string; first: VehicleId }> = {
@@ -63,7 +65,7 @@ export class StartMenu {
   private quality: QualityLevel = loadQualityLevel();
   private assists: AssistPrefs = loadAssistPrefs();
   private compound: CompoundId = 'all_season';
-  private startMode: 'city' | 'home' | 'slew' = 'city';
+  private startMode: 'city' | 'home' | 'slew' | 'continue' = 'city';
   private onStart: (sel: StartSelection) => void;
   onTune: ((id: VehicleId) => void) | null = null;
   onOptions: (() => void) | null = null;
@@ -239,6 +241,10 @@ export class StartMenu {
             <strong>Home</strong>
             <span>Start at your saved home address</span>
           </button>
+          <button type="button" class="choice ${this.startMode === 'continue' ? 'selected' : ''}" data-start="continue" ${loadSettings().lastDrive ? '' : 'disabled title="No saved drive yet"'}>
+            <strong>Continue</strong>
+            <span>${loadSettings().lastDrive ? 'Near ' + loadSettings().lastDrive!.label : 'Where your last drive ended'}</span>
+          </button>
           <button type="button" class="choice ${this.startMode === 'slew' ? 'selected' : ''}" data-start="slew">
             <strong>Pick with slew</strong>
             <span>Fly to any spot on the map</span>
@@ -333,7 +339,7 @@ export class StartMenu {
     this.root.querySelectorAll('[data-start]').forEach((btn) => {
       btn.addEventListener('click', () => {
         if ((btn as HTMLButtonElement).disabled) return;
-        this.startMode = (btn as HTMLElement).dataset.start as 'city' | 'home' | 'slew';
+        this.startMode = (btn as HTMLElement).dataset.start as 'city' | 'home' | 'slew' | 'continue';
         this.root.querySelectorAll('[data-start]').forEach((b) => b.classList.remove('selected'));
         btn.classList.add('selected');
       });
@@ -385,7 +391,8 @@ export class StartMenu {
         quality: this.quality,
         assists: { ...this.assists },
         build,
-        startMode: this.startMode,
+        startMode: this.startMode === 'continue' ? 'city' : this.startMode,
+        at: this.startMode === 'continue' ? loadSettings().lastDrive : undefined,
         destQuery: destInput.value.trim() || undefined,
       });
     });
