@@ -17,7 +17,7 @@ import type { CarBuild } from './tuning/CarBuild';
 import { stockBuild } from './tuning/CarBuild';
 import { piBadge, ratePi } from './tuning/piRating';
 import { COMPOUNDS } from './tuning/compounds';
-import { loadSettings } from './save/settings';
+import { loadSettings, saveSettings } from './save/settings';
 import { Environment, WEATHER_LABELS } from './weather/Environment';
 import { PostFX } from './visuals/PostFX';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
@@ -101,6 +101,7 @@ export class Game {
   private slewOn = false;
   private slewRateIdx = 2;
   private simSpeed = 1;
+  private lastDriveAcc = 0;
   private stopDoneId = -1;
   private stopWaitS = 0;
   private autoDriver = new AutoDriver();
@@ -521,6 +522,16 @@ export class Game {
     this.hud.setStatus('Autopilot profile: ' + AP_PROFILES[this.autoDriver.profile].label);
   }
 
+  /** v1.7: remember where the car is, for Continue on the start menu. */
+  private saveLastDrive(): void {
+    const v = this.vehicle;
+    const tiles = this.tiles;
+    if (!v || !tiles || this.slewOn || !Number.isFinite(v.position.x) || !Number.isFinite(v.position.z)) return;
+    const ll = tiles.origin.toLatLon(v.position.x, v.position.z);
+    const near = nearestPlace(ll.lat, ll.lon);
+    saveSettings({ lastDrive: { lat: ll.lat, lon: ll.lon, headingDeg: (v.getCompassHeading() * 180) / Math.PI, label: near ? near.name : ll.lat.toFixed(3) + ', ' + ll.lon.toFixed(3), savedAt: new Date().toISOString() } });
+  }
+
   private cycleWeather(): void {
     const w = this.env.cycleWeather();
     this.tiles?.setWeatherSurface(w);
@@ -852,6 +863,11 @@ export class Game {
         profileLabel: AP_PROFILES[this.autoDriver.profile].label,
       });
     }
+    this.lastDriveAcc += dt;
+    if (this.lastDriveAcc >= 10) {
+      this.lastDriveAcc = 0;
+      this.saveLastDrive();
+    }
     this.hintAcc += dt;
     if (this.hintAcc >= 0.25) {
       this.hintAcc = 0;
@@ -984,6 +1000,7 @@ export class Game {
    * Keeps the renderer / audio context alive.
    */
   returnToMenu(): void {
+    this.saveLastDrive();
     this.paused = false;
     this.stopLoop();
     this.hud.hide();
