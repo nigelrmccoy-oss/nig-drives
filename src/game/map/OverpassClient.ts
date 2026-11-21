@@ -184,6 +184,17 @@ const MIRRORS: Mirror[] = [
   mirror('kumi', 'https://overpass.kumi.systems/api/interpreter', '/api/overpass-kumi', 1),
   mirror('private.coffee', 'https://overpass.private.coffee/api/interpreter', '/api/overpass-coffee', 1),
 ];
+/** v1.7 opt-in: your own Overpass server (e.g. a self-hosted Ontario extract) is asked first. Set with ?overpass=URL or localStorage 'nig-drives.overpassUrl'; empty = public mirrors only. */
+const CUSTOM_OVERPASS = ((): string => {
+  try {
+    const q = typeof location !== 'undefined' ? new URLSearchParams(location.search).get('overpass') : null;
+    const v = q ?? (typeof localStorage !== 'undefined' ? localStorage.getItem('nig-drives.overpassUrl') : null) ?? '';
+    return /^https?:\/\/[^\s]+$/.test(v) ? v : '';
+  } catch {
+    return '';
+  }
+})();
+if (CUSTOM_OVERPASS) MIRRORS.unshift(mirror('custom', CUSTOM_OVERPASS, '', 0));
 
 /** Attempts in flight across every request (hedges only start below HEDGE_MAX_GLOBAL). */
 let attemptsOut = 0;
@@ -596,7 +607,7 @@ export class OverpassClient {
         tried.add(m);
         if (hedge) overpassStats.hedges++;
         const timeout = Math.min(OVERPASS_ATTEMPT_MS, left);
-        const viaProxy = proxiesUsable;
+        const viaProxy = proxiesUsable && m.proxy !== '';
         const ep = viaProxy ? m.proxy : `${m.direct}?client=${encodeURIComponent(OVERPASS_CLIENT_ID)}`;
         const ctrl = new AbortController();
         out.set(m, ctrl);
