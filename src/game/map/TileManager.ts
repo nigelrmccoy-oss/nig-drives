@@ -1545,6 +1545,22 @@ export class TileManager {
     }
   }
 
+  /** v1.7: local-space boxes of tiles that are queued, loading, still on the offline grid or waiting for OSM (minimap shading). */
+  loadingBounds(): Array<{ minX: number; minZ: number; maxX: number; maxZ: number }> {
+    const out: Array<{ minX: number; minZ: number; maxX: number; maxZ: number }> = [];
+    const add = (tx: number, ty: number): void => {
+      const b = tileBounds(tx, ty);
+      const sw = this.origin.toLocal(b.south, b.west);
+      const ne = this.origin.toLocal(b.north, b.east);
+      out.push({ minX: Math.min(sw.x, ne.x), minZ: Math.min(sw.z, ne.z), maxX: Math.max(sw.x, ne.x), maxZ: Math.max(sw.z, ne.z) });
+    };
+    for (const q of this.queue) add(q.tx, q.ty);
+    for (const t of this.tiles.values()) {
+      if (t.key !== 'fallback' && (t.loading || t.usedFallback || t.awaitingOsm)) add(t.tx, t.ty);
+    }
+    return out;
+  }
+
   /** Number of tiles queued or currently loading. */
   pendingTiles(): number {
     return this.queue.length + [...this.tiles.values()].filter((t) => t.loading).length;
