@@ -195,6 +195,8 @@ export class Minimap {
     /** Compass bearing in radians (0 = north, clockwise). */
     heading: number,
     route?: { x: number; z: number }[],
+    /** v1.7: tiles still loading, shaded amber. */
+    loading?: Array<{ minX: number; minZ: number; maxX: number; maxZ: number }>,
   ): void {
     const s = this.canvas.width;
     const range = this.expanded ? this.expandedRange : this.range;
@@ -217,6 +219,20 @@ export class Minimap {
 
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
+    if (loading && loading.length) {
+      ctx.fillStyle = 'rgba(255, 170, 40, 0.16)';
+      ctx.strokeStyle = 'rgba(255, 170, 40, 0.45)';
+      ctx.lineWidth = 1;
+      for (const b of loading) {
+        const x0 = toSx(b.minX);
+        const y0 = toSy(b.minZ);
+        const w = toSx(b.maxX) - x0;
+        const h = toSy(b.maxZ) - y0;
+        if (x0 > s || y0 > s || x0 + w < 0 || y0 + h < 0) continue;
+        ctx.fillRect(x0, y0, w, h);
+        ctx.strokeRect(x0 + 0.5, y0 + 0.5, w - 1, h - 1);
+      }
+    }
 
     for (const line of lines) {
       const pts = line.points;
