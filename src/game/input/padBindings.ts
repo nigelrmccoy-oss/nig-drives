@@ -13,6 +13,7 @@ export type PadAction =
   | 'clutch'
   | 'camera'
   | 'auto_selector'
+  | 'handbrake'
   | 'map'
   | 'autopilot'
   | 'slew';
@@ -30,7 +31,7 @@ export type PadInput =
 export type PadBindingsMap = Record<PadAction, PadInput | null>;
 
 export const PAD_ACTIONS: PadAction[] = [
-  'steer', 'throttle', 'brake', 'shift_down', 'shift_up', 'reverse', 'clutch', 'camera', 'auto_selector', 'map', 'autopilot', 'slew',
+  'steer', 'throttle', 'brake', 'shift_down', 'shift_up', 'reverse', 'clutch', 'camera', 'auto_selector', 'handbrake', 'map', 'autopilot', 'slew',
 ];
 
 /** Xbox / standard mapping, identical to the 1.4.0–1.5.0b hard-coded pad layout. */
@@ -44,6 +45,7 @@ export const DEFAULT_PAD_BINDINGS: PadBindingsMap = {
   clutch: { kind: 'button', index: 2 },
   camera: { kind: 'button', index: 3 },
   auto_selector: { kind: 'button', index: 8 },
+  handbrake: { kind: 'button', index: 0 },
   map: null,
   autopilot: null,
   slew: null,
@@ -59,6 +61,7 @@ export const PAD_ACTION_LABELS: Record<PadAction, string> = {
   clutch: 'Clutch',
   camera: 'Camera',
   auto_selector: 'Cycle P-R-N-D',
+  handbrake: 'Handbrake',
   map: 'Map',
   autopilot: 'Autopilot',
   slew: 'Slew',
