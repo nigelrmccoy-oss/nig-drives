@@ -369,6 +369,8 @@ export class OptionsMenu {
 
 function firstPad(): Gamepad | null {
   const pads = typeof navigator !== 'undefined' && navigator.getGamepads ? navigator.getGamepads() : [];
+  const want = loadSettings().padIndex ?? -1;
+  for (const p of pads) if (p && p.connected && (want < 0 || p.index === want)) return p;
   for (const p of pads) if (p && p.connected) return p;
   return null;
 }
