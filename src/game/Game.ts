@@ -38,6 +38,15 @@ const CAR_COLLIDE_R = 1.3;
 /** v1.7 floating origin: when the car is stopped this far (m) from the map origin, the world is rebuilt around it. */
 const RECENTRE_M = 5000;
 
+/** v1.7: shown once, on the HUD status line, during the first drive. */
+const FIRST_DRIVE_HINTS: { at: number; text: string }[] = [
+  { at: 3, text: 'Hint: W/S throttle and brake, A/D steer, Space handbrake' },
+  { at: 12, text: 'Hint: C changes camera, F2 opens Telemetry+ (press again for page 2)' },
+  { at: 22, text: 'Hint: M opens the map, I turns aerial imagery on or off' },
+  { at: 32, text: 'Hint: R weather, T time of day, Esc pause and Options' },
+  { at: 42, text: 'Hint: Tab opens the Drive panel: set a destination there, then O for autopilot' }
+];
+
 export interface GameStartOptions {
   vehicle: VehicleId;
   cityId: string;
@@ -80,6 +89,7 @@ export class Game {
   private post: PostFX;
   private pmrem: THREE.PMREMGenerator;
   private lastGroundY = 0;
+  private hintT = -1;
   /** v1.3.4 water stop: time in water, last dry on-road pose, splash. */
   private waterTime = 0;
   private lastDry: { x: number; z: number; y: number; heading: number } | null = null;
@@ -268,6 +278,7 @@ export class Game {
     loadingText.textContent = `Loading ${city.name}: OSM roads + Terrarium elevation…`;
 
     this.tiles = new TileManager(this.scene, city.lat, city.lon, this.textures, this.quality);
+    this.hintT = loadSettings().firstDriveHintsDone ? -1 : 0;
     this.tiles.setWeatherSurface(this.env.weather);
     if (wantsForcedFallback()) {
       this.tiles.setForceOffline(true);
@@ -662,6 +673,16 @@ export class Game {
     }
     if (this.input.consumeTelemetryPlus()) this.telemetryPlus.toggle();
     if (this.input.consumeMapToggle()) this.minimap.toggle();
+    if (this.hintT >= 0) {
+      const prev = this.hintT;
+      this.hintT += dt;
+      const h = FIRST_DRIVE_HINTS.find((x) => x.at > prev && x.at <= this.hintT);
+      if (h) this.hud.setStatus(h.text);
+      if (this.hintT > 55) {
+        this.hintT = -1;
+        saveSettings({ firstDriveHintsDone: true });
+      }
+    }
     if (this.input.consumePanelToggle()) this.drivePanel.toggle();
     if (this.input.consumeAutopilotToggle()) this.toggleAutopilot();
     if (this.input.consumeAutopilotProfile()) this.cycleAutopilotProfile();
