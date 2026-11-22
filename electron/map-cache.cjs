@@ -1,7 +1,7 @@
 const fs = require('node:fs/promises');
 const path = require('node:path');
 const { createHash } = require('node:crypto');
-const CAP = 16 * 1024 ** 3;
+let CAP = 16 * 1024 ** 3;
 exports.installMapCache = (ipc, dir, owner) => {
   const filename = key => {
     if (typeof key !== 'string' || key.length > 2048 || !/^(v1\d\d:|dem:)/.test(key)) throw new Error('Invalid map key');
@@ -120,6 +120,11 @@ exports.installMapCache = (ipc, dir, owner) => {
     for (const n of await files()) await fs.unlink(path.join(dir, n));
     index.clear();
     await saveIndex();
+  });
+  handle('setCap', async bytes => {
+    if (bytes === 0) CAP = Infinity;
+    else if (typeof bytes === 'number' && Number.isFinite(bytes) && bytes >= 1024 ** 3) CAP = bytes;
+    return CAP === Infinity ? 0 : CAP;
   });
   serial = serial.then(() => loadIndex()).catch(() => {});
 };
