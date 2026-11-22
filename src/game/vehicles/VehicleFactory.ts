@@ -3,6 +3,7 @@ import { Vehicle, VEHICLE_SPECS, vehicleClassOf, type VehicleId } from './Vehicl
 import type { CarBuild } from '../tuning/CarBuild';
 import { stockBuild } from '../tuning/CarBuild';
 import type { TransmissionMode } from './Transmission';
+import { glassMaterial, paintMaterial } from './CarMaterials';
 
 const PAINT = 0xb71c1c;
 const PAINT_DARK = 0x7f1212;
@@ -141,7 +142,7 @@ function fenderArch(g: THREE.Group, x: number, z: number, radius: number, bodyMa
  */
 function buildGolf(): THREE.Group {
   const g = new THREE.Group();
-  const body = std(PAINT);
+  const body = paintMaterial(PAINT);
   const bodyLow = std(PAINT_DARK, { roughness: 0.5, metalness: 0.28 });
   const dark = std(CLADDING, { metalness: 0.25, roughness: 0.62 });
   const glass = glassMat();
@@ -358,7 +359,7 @@ function buildGolf(): THREE.Group {
  */
 function buildModel3(): THREE.Group {
   const g = new THREE.Group();
-  const body = std(0x1d3f73, { metalness: 0.55, roughness: 0.3 }); // deep blue metallic
+  const body = paintMaterial(0x1d3f73); // deep blue metallic
   const dark = std(0x16171a, { metalness: 0.2, roughness: 0.6 });
   const glass = glassMat();
   const roofGlass = new THREE.MeshStandardMaterial({ color: 0x0d1117, metalness: 0.7, roughness: 0.06, envMapIntensity: 1.5 });
@@ -716,15 +717,8 @@ function buildNewFlyerBus(hybrid: boolean): THREE.Group {
 /** Generic generated body scaled to a catalog car's real length/width/height (no ripped meshes). */
 function buildPackCar(spec: { length: number; width: number; height: number; name: string }, color = 0x2a3344): THREE.Group {
   const g = new THREE.Group();
-  const bodyMat = new THREE.MeshStandardMaterial({ color, metalness: 0.35, roughness: 0.45 });
-  const dark = new THREE.MeshStandardMaterial({ color: 0x111418, metalness: 0.4, roughness: 0.55 });
-  const glass = new THREE.MeshStandardMaterial({
-    color: 0x9ec9e8,
-    metalness: 0.1,
-    roughness: 0.15,
-    transparent: true,
-    opacity: 0.45,
-  });
+  const bodyMat = paintMaterial(color);
+  const glass = glassMaterial();
   const L = spec.length, W = spec.width, H = spec.height;
   const body = new THREE.Mesh(new THREE.BoxGeometry(W * 0.92, H * 0.45, L * 0.92), bodyMat);
   body.position.y = H * 0.28;
@@ -742,10 +736,8 @@ function buildPackCar(spec: { length: number; width: number; height: number; nam
   const ww = Math.min(0.24, W * 0.14);
   for (const z of [L * 0.32, -L * 0.3]) {
     for (const x of [-W * 0.42, W * 0.42]) {
-      const wh = new THREE.Mesh(new THREE.CylinderGeometry(wr, wr, ww, 16), dark);
-      wh.rotation.z = Math.PI / 2;
+      const wh = makeWheel(wr, ww, z > 0);
       wh.position.set(x, wr, z);
-      wh.castShadow = true;
       g.add(wh);
     }
   }
