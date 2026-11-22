@@ -13,6 +13,7 @@ import type { TransmissionMode } from '../vehicles/Transmission';
 import { QUALITY, loadQualityLevel, saveQualityLevel, type QualityLevel } from '../visuals/Quality';
 import { ASSIST_LABELS, loadAssistPrefs, saveAssistPrefs, type AssistPrefs } from './assistPrefs';
 import { openDyno } from './Dyno';
+import { openCredits } from './CreditsScreen';
 import { MODEL3_LR_AWD } from '../physics/specs/model3LrAwd';
 import {
   activeGarage,
@@ -270,7 +271,7 @@ export class StartMenu {
         <p class="attribution">
           Map data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors (Overpass).
           Elevation: AWS Open Data Terrarium DEM. Not affiliated with Google — no Google Maps/Earth road data.
-          Vehicles are stylized generated bodies; not affiliated with the makers named in the pack, Volkswagen, Tesla, New Flyer, or Grand River Transit.
+          Vehicles: CC 3D models where available, generated bodies otherwise; not affiliated with the makers named in the pack, Volkswagen, Tesla, New Flyer, or Grand River Transit. <button type="button" id="credits-link" style="background:none;border:0;padding:0;margin:0;color:inherit;font:inherit;font-size:0.8em;opacity:0.5;text-decoration:underline;cursor:pointer">Credits</button>
         </p>
       </div>
     `;
@@ -353,6 +354,7 @@ export class StartMenu {
     });
     this.root.querySelector('#options-btn')?.addEventListener('click', () => this.onOptions?.());
     this.root.querySelector('#tut-btn')?.addEventListener('click', () => this.onTutorial?.());
+    this.root.querySelector('#credits-link')?.addEventListener('click', () => openCredits(this.root));
 
     this.root.querySelectorAll('[data-trans]').forEach((btn) => {
       btn.addEventListener('click', () => {
