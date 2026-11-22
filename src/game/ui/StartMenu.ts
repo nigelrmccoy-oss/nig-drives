@@ -13,6 +13,7 @@ import type { TransmissionMode } from '../vehicles/Transmission';
 import { QUALITY, loadQualityLevel, saveQualityLevel, type QualityLevel } from '../visuals/Quality';
 import { ASSIST_LABELS, loadAssistPrefs, saveAssistPrefs, type AssistPrefs } from './assistPrefs';
 import { openDyno } from './Dyno';
+import { CarPreview } from './CarPreview';
 import { openCredits } from './CreditsScreen';
 import { loadCarCredits } from '../vehicles/CarModels';
 import { MODEL3_LR_AWD } from '../physics/specs/model3LrAwd';
@@ -67,6 +68,7 @@ export class StartMenu {
   private quality: QualityLevel = loadQualityLevel();
   private assists: AssistPrefs = loadAssistPrefs();
   private compound: CompoundId = 'all_season';
+  private preview = new CarPreview();
   private startMode: 'city' | 'home' | 'slew' | 'continue' = 'city';
   private onStart: (sel: StartSelection) => void;
   onTune: ((id: VehicleId) => void) | null = null;
@@ -158,6 +160,7 @@ export class StartMenu {
             .join('')}
         </div>
 
+        <canvas id="car-preview" style="display:block;width:100%;max-width:480px;height:200px;margin:6px 0"></canvas>
         <div class="section-label">Tyres (active driver)</div>
         <div class="choice-row variants pack-list" id="tyre-choices">
           ${COMPOUND_ORDER.map((id) => {
@@ -324,6 +327,7 @@ export class StartMenu {
         this.root.querySelectorAll('[data-vehicle]').forEach((b) => b.classList.remove('selected'));
         btn.classList.add('selected');
         this.root.querySelector('#dyno-btn')!.textContent = `Dyno: ${VEHICLE_SPECS[this.vehicle].variantLabel}`;
+        this.showPreview();
         this.showModelCredit();
       });
     });
@@ -357,6 +361,7 @@ export class StartMenu {
     });
     this.root.querySelector('#options-btn')?.addEventListener('click', () => this.onOptions?.());
     this.root.querySelector('#tut-btn')?.addEventListener('click', () => this.onTutorial?.());
+    this.showPreview();
     this.showModelCredit();
     this.root.querySelector('#credits-link')?.addEventListener('click', () => openCredits(this.root));
 
@@ -546,14 +551,21 @@ export class StartMenu {
 
   hide(): void {
     this.root.classList.add('hidden');
+    this.preview.dispose();
   }
 
   show(): void {
     this.root.classList.remove('hidden');
+    this.showPreview();
   }
 
   isHidden(): boolean {
     return this.root.classList.contains('hidden');
+  }
+
+  private showPreview(): void {
+    const c = this.root.querySelector<HTMLCanvasElement>('#car-preview');
+    if (c && !this.isHidden()) this.preview.show(c, this.vehicle);
   }
 }
 
