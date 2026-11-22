@@ -184,23 +184,33 @@ const MIRRORS: Mirror[] = [
   mirror('kumi', 'https://overpass.kumi.systems/api/interpreter', '/api/overpass-kumi', 1),
   mirror('private.coffee', 'https://overpass.private.coffee/api/interpreter', '/api/overpass-coffee', 1),
 ];
-/** v1.7 opt-in: your own Overpass server (e.g. a self-hosted Ontario extract) is asked first. Set with ?overpass=URL or localStorage 'nig-drives.overpassUrl'; empty = public mirrors only. */
-const CUSTOM_OVERPASS = ((): string => {
+/** v1.7: nigian's Ontario Overpass is the default first mirror. CORS allows a direct POST from the Vite dev origin and from Electron's null origin, so there is no Vite proxy. ?overpass=URL or localStorage 'nig-drives.overpassUrl' still override; ?overpass=public (or the same localStorage value) skips the local default and uses only the public mirrors (kumi, mail.ru, private.coffee, overpass-api.de). On a machine without the local server, one short failure disables it for the rest of this session. */
+const LOCAL_OVERPASS = 'http://127.0.0.1:12346/api/interpreter';
+const LOCAL_ATTEMPT_MS = 3_000;
+const isLoopbackOverpass = (url: string): boolean => /^https?:\/\/(127\.0\.0\.1|\[::1\]|localhost)[:/]/i.test(url);
+const CUSTOM_OVERPASS = ((): { url: string; forcePublic: boolean } => {
   try {
     const q = typeof location !== 'undefined' ? new URLSearchParams(location.search).get('overpass') : null;
-    const v = q ?? (typeof localStorage !== 'undefined' ? localStorage.getItem('nig-drives.overpassUrl') : null) ?? '';
-    return /^https?:\/\/[^\s]+$/.test(v) ? v : '';
+    const stored = typeof localStorage !== 'undefined' ? localStorage.getItem('nig-drives.overpassUrl') : null;
+    const v = (q ?? stored ?? '').trim();
+    if (/^public$/i.test(v)) return { url: '', forcePublic: true };
+    return { url: /^https?:\/\/[^\s]+$/.test(v) ? v : '', forcePublic: false };
   } catch {
-    return '';
+    return { url: '', forcePublic: false };
   }
 })();
-if (CUSTOM_OVERPASS) MIRRORS.unshift(mirror('custom', CUSTOM_OVERPASS, '', 0));
+if (CUSTOM_OVERPASS.url) MIRRORS.unshift(mirror('custom', CUSTOM_OVERPASS.url, '', 0));
+else if (!CUSTOM_OVERPASS.forcePublic) MIRRORS.unshift(mirror('local', LOCAL_OVERPASS, '', 0));
 
 /** Attempts in flight across every request (hedges only start below HEDGE_MAX_GLOBAL). */
 let attemptsOut = 0;
 
 function coolMirror(m: Mirror): void {
   m.fails++;
+  if (isLoopbackOverpass(m.direct)) {
+    m.coolUntil = performance.now() + 86_400_000;
+    return;
+  }
   const ms = m.tier === 1 ? 600_000 : Math.min(300_000, 15_000 * 2 ** Math.min(5, m.fails - 1));
   m.coolUntil = performance.now() + ms;
 }
@@ -606,7 +616,7 @@ export class OverpassClient {
         attempts++;
         tried.add(m);
         if (hedge) overpassStats.hedges++;
-        const timeout = Math.min(OVERPASS_ATTEMPT_MS, left);
+        const timeout = Math.min(isLoopbackOverpass(m.direct) ? LOCAL_ATTEMPT_MS : OVERPASS_ATTEMPT_MS, left);
         const viaProxy = proxiesUsable && m.proxy !== '';
         const ep = viaProxy ? m.proxy : `${m.direct}?client=${encodeURIComponent(OVERPASS_CLIENT_ID)}`;
         const ctrl = new AbortController();
