@@ -35,6 +35,8 @@ export interface WheelState {
   tempC: number;
   /** Instantaneous grip multiplier from temperature window. */
   tempGrip: number;
+  /** v1.7: tread wear 0 (new) to 1 (worn out); resets with the car. */
+  wear: number;
 }
 
 export interface SimInputs {
@@ -93,7 +95,7 @@ export class VehicleSim {
     const amb = 22;
     this.wheels = [0, 1, 2, 3].map(() => ({
       omega: 0, tanAlpha: 0, kappa: 0, fz: this.fzNominal, fx: 0, fy: 0, slip: 0, vLong: 0,
-      tempC: amb, tempGrip: 1,
+      tempC: amb, tempGrip: 1, wear: 0,
     }));
     this.heat = heatParamsForCompound('all_season', amb);
   }
@@ -116,6 +118,7 @@ export class VehicleSim {
       w.vLong = 0;
       w.tempC = this.heat.ambientC;
       w.tempGrip = 1;
+      w.wear = 0;
     }
   }
 
