@@ -1,7 +1,7 @@
 {
   "name": "nig-drives",
   "private": true,
-  "version": "1.6.0",
+  "version": "1.7.0",
   "description": "Nig Drives — OSM 3D driving game (Vite + Three.js + Electron)",
   "author": "Nigel McCoy",
   "type": "module",
@@ -11,7 +11,7 @@
     "build": "tsc && vite build",
     "preview": "vite preview",
     "electron:dev": "ELECTRON_DEV=1 electron .",
-    "electron:build": "npm run build && electron-builder --win portable",
+    "electron:build": "npm run build && electron-builder --win portable nsis",
     "dist:win": "npm run electron:build"
   },
   "devDependencies": {
@@ -43,6 +43,12 @@
       "target": [
         {
           "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "nsis",
           "arch": [
             "x64"
           ]
