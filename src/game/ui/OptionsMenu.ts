@@ -190,12 +190,25 @@ export class OptionsMenu {
         saveSettings({ audio });
       });
     });
+    this.root.querySelectorAll('[data-padpick]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        saveSettings({ padIndex: Number((btn as HTMLElement).dataset.padpick) });
+        this.render();
+      });
+    });
     this.root.querySelectorAll('[data-padbind]').forEach((btn) => {
       btn.addEventListener('click', () => {
         const a = (btn as HTMLElement).dataset.padbind as PadAction;
         if (this.padListening === a) this.stopPadListen();
         else this.startPadListen(a);
         this.render();
+      });
+    });
+    this.root.querySelectorAll('[data-steer]').forEach((el) => {
+      el.addEventListener('input', () => {
+        const v = Number((el as HTMLInputElement).value) / 100;
+        if ((el as HTMLInputElement).dataset.steer === 'steerDeadzone') saveSettings({ steerDeadzone: v });
+        else saveSettings({ steerSensitivity: v });
       });
     });
     this.root.querySelector('#opt-reset-pad')?.addEventListener('click', () => {
