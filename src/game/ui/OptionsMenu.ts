@@ -108,6 +108,7 @@ export class OptionsMenu {
         <div class="section-label" id="opt-section-map" tabindex="-1">Self-growing map</div>
         <p id="opt-cache-info">Reading cached map…</p>
         <p class="hint-line">Real OSM roads and open elevation stay until you clear them. Browser quota applies. Imagery uses HTTP caching only.</p>
+        <div class="choice-row"><button type="button" class="choice ${s.aerialOnStart ? 'selected' : ''}" data-aerial="1"><strong>Aerial on at start</strong><span>Ontario imagery or Bing via Cesium ion</span></button><button type="button" class="choice ${s.aerialOnStart ? '' : 'selected'}" data-aerial="0"><strong>Aerial off at start</strong><span>I toggles it while driving</span></button></div>
         <button type="button" id="opt-clear-map">Clear map cache…</button>
         ${hasDiskCache() ? `<div class="choice-row" id="opt-map-cap">${[8, 16, 32, 64, 0].map((gb) => `<button type="button" class="choice ${(s.mapCapGb ?? 16) === gb ? 'selected' : ''}" data-mapcap="${gb}"><strong>${gb === 0 ? 'Unlimited' : gb + ' GB'}</strong><span>Disk limit</span></button>`).join('')}</div>` : ''}
         <div class="section-label" id="opt-section-keyboard" tabindex="-1">Key binds (click, then press a key)</div>
@@ -157,6 +158,12 @@ export class OptionsMenu {
         const gb = Number((btn as HTMLElement).dataset.mapcap);
         saveSettings({ mapCapGb: gb });
         void setDiskCapGb(gb);
+        this.render();
+      });
+    });
+    this.root.querySelectorAll('[data-aerial]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        saveSettings({ aerialOnStart: (btn as HTMLElement).dataset.aerial === '1' });
         this.render();
       });
     });
