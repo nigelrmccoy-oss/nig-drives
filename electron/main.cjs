@@ -64,7 +64,17 @@ function identifyToOverpass() {
   });
 }
 
+const gotLock = app.requestSingleInstanceLock();
+if (!gotLock) app.quit();
+app.on('second-instance', () => {
+  if (mainWindow) {
+    if (mainWindow.isMinimized()) mainWindow.restore();
+    mainWindow.focus();
+  }
+});
+
 app.whenReady().then(() => {
+  if (!gotLock) return;
   const { installMapCache } = require('./map-cache.cjs');
   installMapCache(ipcMain, path.join(app.getPath('userData'), 'map-cache'), () => mainWindow?.webContents);
   identifyToOverpass();
