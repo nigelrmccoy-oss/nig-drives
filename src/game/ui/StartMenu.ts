@@ -14,6 +14,7 @@ import { QUALITY, loadQualityLevel, saveQualityLevel, type QualityLevel } from '
 import { ASSIST_LABELS, loadAssistPrefs, saveAssistPrefs, type AssistPrefs } from './assistPrefs';
 import { openDyno } from './Dyno';
 import { openCredits } from './CreditsScreen';
+import { loadCarCredits } from '../vehicles/CarModels';
 import { MODEL3_LR_AWD } from '../physics/specs/model3LrAwd';
 import {
   activeGarage,
@@ -232,6 +233,7 @@ export class StartMenu {
           ).join('')}
         </div>
 
+        <p id="model-credit" hidden style="margin:2px 0 6px;font-size:0.75em;opacity:0.5"></p>
         <div class="section-label">Start from</div>
         <div class="choice-row" id="start-choices">
           <button type="button" class="choice ${this.startMode === 'city' ? 'selected' : ''}" data-start="city">
@@ -322,6 +324,7 @@ export class StartMenu {
         this.root.querySelectorAll('[data-vehicle]').forEach((b) => b.classList.remove('selected'));
         btn.classList.add('selected');
         this.root.querySelector('#dyno-btn')!.textContent = `Dyno: ${VEHICLE_SPECS[this.vehicle].variantLabel}`;
+        this.showModelCredit();
       });
     });
 
@@ -354,6 +357,7 @@ export class StartMenu {
     });
     this.root.querySelector('#options-btn')?.addEventListener('click', () => this.onOptions?.());
     this.root.querySelector('#tut-btn')?.addEventListener('click', () => this.onTutorial?.());
+    this.showModelCredit();
     this.root.querySelector('#credits-link')?.addEventListener('click', () => openCredits(this.root));
 
     this.root.querySelectorAll('[data-trans]').forEach((btn) => {
@@ -522,6 +526,22 @@ export class StartMenu {
     };
     saveActiveGarage(garage);
     return carBuildFromGarage(car);
+  }
+
+  private showModelCredit(): void {
+    const el = this.root.querySelector<HTMLElement>('#model-credit');
+    if (!el) return;
+    const id = this.vehicle;
+    el.hidden = true;
+    el.textContent = '';
+    void loadCarCredits().then((list) => {
+      if (id !== this.vehicle) return;
+      const c = list.find((x) => x.id === id);
+      if (!c) return;
+      const lic = /cc0/i.test(c.licence) ? 'CC0' : /by/i.test(c.licence) ? 'CC BY' : c.licence;
+      el.textContent = `Model by ${c.author} · ${lic}`;
+      el.hidden = false;
+    });
   }
 
   hide(): void {
