@@ -1,4 +1,4 @@
-import { cacheStats, clearMapCache } from '../map/OverpassCache';
+import { cacheStats, clearMapCache, hasDiskCache, setDiskCapGb } from '../map/OverpassCache';
 import { loadSettings, saveSettings } from '../save/settings';
 import {
   ACTION_LABELS,
@@ -109,6 +109,7 @@ export class OptionsMenu {
         <p id="opt-cache-info">Reading cached map…</p>
         <p class="hint-line">Real OSM roads and open elevation stay until you clear them. Browser quota applies. Imagery uses HTTP caching only.</p>
         <button type="button" id="opt-clear-map">Clear map cache…</button>
+        ${hasDiskCache() ? `<div class="choice-row" id="opt-map-cap">${[8, 16, 32, 64, 0].map((gb) => `<button type="button" class="choice ${(s.mapCapGb ?? 16) === gb ? 'selected' : ''}" data-mapcap="${gb}"><strong>${gb === 0 ? 'Unlimited' : gb + ' GB'}</strong><span>Disk limit</span></button>`).join('')}</div>` : ''}
         <div class="section-label" id="opt-section-keyboard" tabindex="-1">Key binds (click, then press a key)</div>
         <div class="choice-row variants pack-list" id="opt-binds">
           ${REBINDABLE.map((a) => {
@@ -150,6 +151,14 @@ export class OptionsMenu {
     }).catch(() => { const label = this.root.querySelector('#opt-cache-info'); if (label) label.textContent = 'Map storage unavailable'; });
     this.root.querySelector('#opt-clear-map')?.addEventListener('click', () => {
       if (confirm('Clear ALL saved roads and elevation? Offline areas will need downloading again.')) void clearMapCache().then(() => this.render());
+    });
+    this.root.querySelectorAll('[data-mapcap]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const gb = Number((btn as HTMLElement).dataset.mapcap);
+        saveSettings({ mapCapGb: gb });
+        void setDiskCapGb(gb);
+        this.render();
+      });
     });
     const card = this.root.querySelector<HTMLElement>('.options-card');
     if (card) card.scrollTop = scrollTop;
