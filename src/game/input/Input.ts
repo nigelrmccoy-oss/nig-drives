@@ -232,7 +232,11 @@ export class Input implements DriverInput {
     let stick = 0;
     if (sb && sb.kind === 'axis') {
       const raw = (gp.axes[sb.index] ?? 0) * sb.dir; // +1 = full left
-      stick = Math.abs(raw) < PAD_DEADZONE ? 0 : (Math.sign(raw) * (Math.abs(raw) - PAD_DEADZONE)) / (1 - PAD_DEADZONE);
+      const ps = loadSettings();
+      const dz = Math.min(0.3, Math.max(0, ps.steerDeadzone ?? PAD_DEADZONE));
+      const sens = Math.min(2, Math.max(0.5, ps.steerSensitivity ?? 1));
+      const lin = Math.abs(raw) < dz ? 0 : (Math.abs(raw) - dz) / (1 - dz);
+      stick = Math.sign(raw) * Math.pow(lin, 1 / sens);
     }
     const rt = value('throttle');
     const lt = value('brake');
