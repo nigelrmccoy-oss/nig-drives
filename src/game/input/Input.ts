@@ -229,6 +229,7 @@ export class Input implements DriverInput {
     const lt = value('brake');
     const rev = held('reverse');
     const clu = held('clutch');
+    const hb = held('handbrake');
     // v1.4.1 P2-8: the most recently used device drives. The pad takes over when it is being moved
     // (stick past the takeover threshold, a pedal or reverse/clutch), or when it is held deflected while no
     // driving key is down. A slightly deflected / drifting stick no longer blocks keyboard steering.
@@ -238,15 +239,15 @@ export class Input implements DriverInput {
     prev.stick = stick;
     prev.rt = rt;
     prev.lt = lt;
-    const engaged = Math.abs(stick) > PAD_TAKEOVER || rt > 0.04 || lt > 0.04 || rev || clu;
+    const engaged = Math.abs(stick) > PAD_TAKEOVER || rt > 0.04 || lt > 0.04 || rev || clu || hb;
     const keysDown = DRIVE_KEYS.some((k) => this.pressed.has(k)) || ['throttle', 'brake', 'steer_left', 'steer_right', 'handbrake'].some((a) => this.anyDown(a as InputAction));
-    if (engaged && (moving || !keysDown || rev || clu)) this.analog = true;
+    if (engaged && (moving || !keysDown || rev || clu || hb)) this.analog = true;
     if (!this.analog) return;
     this.steer = Math.max(-1, Math.min(1, stick));
     this.throttle = Math.max(0, Math.min(1, rt));
     this.brakeAxis = Math.max(0, Math.min(1, lt));
     this.forward = this.throttle > 0.5;
-    this.brake = this.brakeAxis > 0.5;
+    this.brake = hb;
     this.back = rev;
     this.left = this.steer > 0.25;
     this.right = this.steer < -0.25;
