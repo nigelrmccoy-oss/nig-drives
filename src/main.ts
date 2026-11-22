@@ -6,11 +6,14 @@ import { PauseMenu } from './game/ui/PauseMenu';
 import { OptionsMenu } from './game/ui/OptionsMenu';
 import { Tutorial } from './game/ui/Tutorial';
 import { TunePanel } from './game/ui/TunePanel';
+import { setDiskCapGb } from './game/map/OverpassCache';
+import { loadSettings } from './game/save/settings';
 
 const app = document.querySelector<HTMLDivElement>('#app');
 if (!app) throw new Error('#app missing');
 
 const game = new Game(app);
+void setDiskCapGb(loadSettings().mapCapGb ?? 16);
 const menu = new StartMenu(app, async (sel) => {
   menu.hide();
   await game.start(sel);
