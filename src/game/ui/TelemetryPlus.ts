@@ -11,6 +11,7 @@ export class TelemetryPlus {
   private visible = false;
   private acc = 0;
   private trail: Array<[number, number]> = [];
+  private page = 1;
 
   constructor(parent: HTMLElement) {
     this.root = document.createElement('div');
@@ -22,7 +23,15 @@ export class TelemetryPlus {
   }
 
   toggle(): boolean {
-    this.setVisible(!this.visible);
+    if (!this.visible) {
+      this.page = 1;
+      this.setVisible(true);
+    } else if (this.page === 1) {
+      this.page = 2;
+      this.trail = [];
+    } else {
+      this.setVisible(false);
+    }
     return this.visible;
   }
 
@@ -36,6 +45,11 @@ export class TelemetryPlus {
     return this.visible;
   }
 
+  private drawPage2(c: CanvasRenderingContext2D, v: Vehicle): void {
+    c.fillStyle = '#fff';
+    c.fillText(`Page 2 · ${v.getGearLabel()}`, 8, 14);
+  }
+
   update(dt: number, v: Vehicle): void {
     if (!this.visible) return;
     this.acc += dt;
@@ -47,6 +61,10 @@ export class TelemetryPlus {
     const H = this.canvas.height;
     c.clearRect(0, 0, W, H);
     c.font = '10px system-ui, sans-serif';
+    if (this.page === 2) {
+      this.drawPage2(c, v);
+      return;
+    }
     const sim = v.sim;
     const fzRef = (v.phys.chassis.mass * 9.81) / 4;
 
