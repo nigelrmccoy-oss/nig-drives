@@ -126,6 +126,8 @@ export class OptionsMenu {
 
         <div class="section-label" id="opt-section-gamepad" tabindex="-1">Gamepad binds (click, then press a button or move a stick / trigger)</div>
         <p class="hint-line" id="opt-pad-status">${this.padStatusLine()}</p>
+        <div class="choice-row" id="opt-pad-pick">${this.padPickButtons()}</div>
+        <div class="choice-row" style="grid-template-columns:1fr"><label class="opt-slider">Steer deadzone <input type="range" min="0" max="30" value="${Math.round((s.steerDeadzone ?? 0.08) * 100)}" data-steer="steerDeadzone"/></label><label class="opt-slider">Steer sensitivity <input type="range" min="50" max="200" value="${Math.round((s.steerSensitivity ?? 1) * 100)}" data-steer="steerSensitivity"/></label></div>
         <div class="choice-row variants pack-list" id="opt-pad-binds">
           ${PAD_ACTIONS.map((a) => {
             const on = this.padListening === a;
@@ -244,6 +246,13 @@ export class OptionsMenu {
     this.onBindingsChanged?.();
     this.render();
     return true;
+  }
+
+  private padPickButtons(): string {
+    const want = loadSettings().padIndex ?? -1;
+    const pads = typeof navigator !== 'undefined' && navigator.getGamepads ? [...navigator.getGamepads()].filter((p): p is Gamepad => !!p && p.connected) : [];
+    const auto = `<button type="button" class="choice ${want < 0 ? 'selected' : ''}" data-padpick="-1"><strong>Auto</strong><span>First connected pad</span></button>`;
+    return auto + pads.map((p) => `<button type="button" class="choice ${want === p.index ? 'selected' : ''}" data-padpick="${p.index}"><strong>Pad ${p.index + 1}</strong><span>${escapeHtml(p.id.slice(0, 40))}</span></button>`).join('');
   }
 
   private padStatusLine(): string {
