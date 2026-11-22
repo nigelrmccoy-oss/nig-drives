@@ -3,6 +3,7 @@ import { Vehicle, VEHICLE_SPECS, vehicleClassOf, type VehicleId } from './Vehicl
 import type { CarBuild } from '../tuning/CarBuild';
 import { stockBuild } from '../tuning/CarBuild';
 import type { TransmissionMode } from './Transmission';
+import { applyCarModel } from './CarModels';
 import { glassMaterial, paintMaterial } from './CarMaterials';
 
 const PAINT = 0xb71c1c;
@@ -765,5 +766,7 @@ export function createVehicle(
     mesh = buildPackCar(spec, PACK_COLORS[Math.abs(h) % PACK_COLORS.length]);
   }
   mesh.name = spec.name;
-  return new Vehicle(spec, mesh, transmission, build);
+  const vehicle = new Vehicle(spec, mesh, transmission, build);
+  void applyCarModel(mesh, id, spec);
+  return vehicle;
 }
