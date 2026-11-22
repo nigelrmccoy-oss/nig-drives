@@ -1,4 +1,5 @@
 import type { Vehicle } from '../vehicles/Vehicle';
+import { hotPressureKpa } from '../physics/tyreHeat';
 
 /**
  * v1.4.0 M10: Telemetry+ overlay (F2). Four tyres (load bar, slip ratio, slip angle, how much
@@ -46,8 +47,30 @@ export class TelemetryPlus {
   }
 
   private drawPage2(c: CanvasRenderingContext2D, v: Vehicle): void {
+    const names = ['FL', 'FR', 'RL', 'RR'];
+    v.sim.wheels.forEach((w, i) => {
+      const x = 8 + (i % 2) * 110;
+      const y = 8 + Math.floor(i / 2) * 100;
+      const wear = (w as { wear?: number }).wear ?? 0;
+      c.fillStyle = 'rgba(255,255,255,0.07)';
+      c.fillRect(x, y, 100, 92);
+      c.fillStyle = '#fff';
+      c.fillText(names[i], x + 5, y + 13);
+      c.fillText(`Tread ${Math.round((1 - wear) * 100)}%`, x + 5, y + 30);
+      c.fillText(`T ${w.tempC.toFixed(0)}°C`, x + 5, y + 46);
+      c.fillText(`${hotPressureKpa(w.tempC).toFixed(0)} kPa`, x + 5, y + 62);
+      c.fillStyle = 'rgba(255,255,255,0.15)';
+      c.fillRect(x + 5, y + 72, 88, 8);
+      c.fillStyle = wear > 0.7 ? '#f44336' : wear > 0.4 ? '#ffc107' : '#8bc34a';
+      c.fillRect(x + 5, y + 72, 88 * (1 - wear), 8);
+    });
     c.fillStyle = '#fff';
-    c.fillText(`Page 2 · ${v.getGearLabel()}`, 8, 14);
+    c.font = '16px system-ui, sans-serif';
+    c.fillText(`${Math.round(v.getEngineRpmDisplay())} rpm`, 236, 40);
+    c.fillText(`Gear ${v.getGearLabel()}`, 236, 70);
+    c.fillText(`${Math.round(v.getSpeedKmh())} km/h`, 236, 100);
+    c.font = '10px system-ui, sans-serif';
+    c.fillText('Pressure: 220 kPa cold, display only', 8, 226);
   }
 
   update(dt: number, v: Vehicle): void {
