@@ -147,7 +147,7 @@ export function physicsSpecFromCatalog(slug: string, car: CatalogCar): PhysicsSp
       bodyFreqHz: 1.4,
       bodyDamping: 0.45,
     },
-    suspension: suspensionFromMass(vs.mass, vs.wheelbase, vs.frontBias, 'estimated'),
+    suspension: car.suspension_oem ? { ...suspensionFromMass(vs.mass, vs.wheelbase, vs.frontBias, 'sourced'), springFront: Math.round(car.suspension_oem.wheel_rate_front_n_mm * 1000), springRear: Math.round(car.suspension_oem.wheel_rate_rear_n_mm * 1000) } : suspensionFromMass(vs.mass, vs.wheelbase, vs.frontBias, 'estimated'),
     tire: {
       radius,
       widthM: tyreWidthM(car.tyre_sizes),
