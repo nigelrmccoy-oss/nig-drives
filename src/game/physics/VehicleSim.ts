@@ -1,6 +1,7 @@
 import type { PhysicsSpec } from './PhysicsSpec';
 import { tireForces, type TireOut } from './Tire';
 import { gripFromTemp, heatParamsForCompound, stepTyreTemp, type HeatParams } from './tyreHeat';
+import { COMPOUNDS } from '../tuning/compounds';
 
 /**
  * v1.4.0 chassis model: a rigid body in the ground plane on four tyres.
@@ -192,11 +193,14 @@ export class VehicleSim {
       const opt = p.tire.optTempC ?? this.heat.optTempC;
       const win = p.tire.tempWindowC ?? this.heat.windowC;
       w.tempGrip = gripFromTemp(w.tempC, opt, win);
-      w.fx = f.fx * w.tempGrip;
-      w.fy = f.fy * w.tempGrip;
+      const wearGrip = 1 - 0.2 * w.wear;
+      w.fx = f.fx * w.tempGrip * wearGrip;
+      w.fy = f.fy * w.tempGrip * wearGrip;
       w.slip = f.slip;
       const slipPowerW = Math.abs(w.fx * (w.omega * rad - vLong)) + Math.abs(w.fy * vLat);
       w.tempC = stepTyreTemp(w.tempC, dt, slipPowerW, vLong, w.fz, this.heat);
+      const life = COMPOUNDS[(inp.compoundId ?? 'all_season') as keyof typeof COMPOUNDS]?.lifeRel ?? 1;
+      w.wear = Math.min(1, w.wear + (slipPowerW * dt) / (250e6 * life));
 
       // Implicit wheel-spin update (tyre force linearised in ω) so stiff tyres stay stable at 120 Hz.
       const I = t.inertia + inp.extraInertia[i];
