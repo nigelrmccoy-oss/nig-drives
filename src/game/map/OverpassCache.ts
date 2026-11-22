@@ -12,6 +12,7 @@ interface DiskCache {
   put(row: Row): Promise<void>;
   stats(): Promise<{ count: number; bytes: number }>;
   clear(): Promise<void>;
+  setCap?(bytes: number): Promise<number>;
 }
 declare global { interface Window { mapCache?: DiskCache } }
 const disk = () => typeof window !== 'undefined' ? window.mapCache : undefined;
@@ -204,4 +205,18 @@ export async function cachedDem(url: string, signal: AbortSignal): Promise<Blob>
     void download().catch(() => undefined).finally(() => refreshing.delete(key));
   }
   return new Blob([new Uint8Array(bytes)], { type: 'image/png' });
+}
+
+/** v1.7: true when running in the Electron build (tiles are stored on disk). */
+export function hasDiskCache(): boolean { return !!disk(); }
+
+/** v1.7: Electron only; 0 = unlimited. No-op in the browser. */
+export async function setDiskCapGb(gb: number): Promise<void> {
+  const native = disk();
+  if (!native?.setCap) return;
+  try {
+    await native.setCap(gb === 0 ? 0 : Math.max(1, gb) * 1024 ** 3);
+  } catch {
+    /* fail soft */
+  }
 }
