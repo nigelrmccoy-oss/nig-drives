@@ -54,6 +54,8 @@ export interface CatalogCar {
   tyre_sizes: string[]; torque_curve?: [number, number][] | null;
   top_speed_kmh?: number | null; zero_to_100_s?: number | null;
   redline_estimated?: boolean; redline_provenance?: string;
+  /** v1.7: sourced OEM wheel rates (N/mm at the wheel) and where they came from; absent = estimated from mass. */
+  suspension_oem?: { wheel_rate_front_n_mm: number; wheel_rate_rear_n_mm: number; source: string } | null;
 }
 
 export const CATALOG_CARS: Record<string, CatalogCar> = {
