@@ -180,10 +180,19 @@ export class Input implements DriverInput {
   poll(): void {
     const pads = typeof navigator !== 'undefined' && navigator.getGamepads ? navigator.getGamepads() : [];
     let pad: Gamepad | null = null;
+    const want = loadSettings().padIndex;
     for (const p of pads) {
-      if (p && p.connected) {
+      if (p && p.connected && (want === undefined || want < 0 || p.index === want)) {
         pad = p;
         break;
+      }
+    }
+    if (!pad) {
+      for (const p of pads) {
+        if (p && p.connected) {
+          pad = p;
+          break;
+        }
       }
     }
     if (!pad) {
