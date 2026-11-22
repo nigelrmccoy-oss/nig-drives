@@ -27,7 +27,10 @@
   "final_drive": 3.62,
   "curb_mass_kg": 1570,
   "weight_dist_front_pct": 49,
-  "wheelbase_mm": 2725,
+  "length_mm": 4492,
+  "width_mm": 1780,
+  "height_mm": 1372,
+  "wheelbase_mm": 2731,
   "tyre_sizes": [
     "225/45 ZR18",
     "255/40 ZR18"
