@@ -68,3 +68,8 @@ export function stepTyreTemp(
   if (!Number.isFinite(next)) next = p.ambientC;
   return Math.max(p.ambientC - 5, Math.min(140, next));
 }
+
+/** v1.7: gauge pressure (kPa) of a tyre set to coldKpa at ambientC, now at tempC (ideal gas, constant volume). Display only. */
+export function hotPressureKpa(tempC: number, coldKpa = 220, ambientC = 22): number {
+  return ((coldKpa + 101.3) * (273.15 + tempC)) / (273.15 + ambientC) - 101.3;
+}
