@@ -55,7 +55,6 @@ const OVERPASS_UA = `nig-drives/${app.getVersion()} (+https://github.com/nigelrm
 function identifyToOverpass() {
   const urls = [
     'https://overpass-api.de/*',
-    'https://maps.mail.ru/osm/tools/overpass/*',
     'https://overpass.kumi.systems/*',
     'https://overpass.private.coffee/*',
   ];

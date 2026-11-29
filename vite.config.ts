@@ -5,7 +5,7 @@ import { defineConfig } from 'vite';
  * `vite preview`, which inherits server.proxy): no CORS, and a real
  * identifying User-Agent — overpass-api.de answers 406 and kumi /
  * private.coffee 429 to clients without one. Order of use is decided in
- * OverpassClient (v1.3.5: overpass-api.de → maps.mail.ru → kumi →
+ * OverpassClient (v1.3.5: overpass-api.de → kumi →
  * private.coffee). Use ^…$ contexts so `/api/overpass` does not
  * prefix-match `/api/overpass-*`.
  *
@@ -30,7 +30,6 @@ export default defineConfig({
   server: {
     proxy: {
       '^/api/overpass-de$': overpassProxy('https://overpass-api.de', '/api/interpreter'),
-      '^/api/overpass-mailru$': overpassProxy('https://maps.mail.ru', '/osm/tools/overpass/api/interpreter'),
       '^/api/overpass-kumi$': overpassProxy('https://overpass.kumi.systems', '/api/interpreter'),
       '^/api/overpass-coffee$': overpassProxy('https://overpass.private.coffee', '/api/interpreter'),
       // legacy alias (≤ v1.3.4 clients)

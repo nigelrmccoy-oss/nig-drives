@@ -190,7 +190,7 @@ Bench numbers (flat dry road, assists on):
   (no more "Toronto" at Hamilton).
 
 ### v1.3.5 (package 1.3.10) — Overpass resilience, bundled shoreline, load hitch
-- Overpass: 30 s attempts, `[timeout:25]`, identifying User-Agent (dev/preview proxy + Electron), mirror order de → mail.ru → kumi → coffee with backoff/cooldown on 429/5xx, 30 s spawn budget, and a 24 h IndexedDB last-good cache (stale cache used when every mirror fails).
+- Overpass: 30 s attempts, `[timeout:25]`, identifying User-Agent (dev/preview proxy + Electron), mirror order de → kumi → coffee (maps.mail.ru removed 2026-11-28) with backoff/cooldown on 429/5xx, 30 s spawn budget, and a 24 h IndexedDB last-good cache (stale cache used when every mirror fails).
 - Bundled western Lake Ontario shoreline (Hamilton → Toronto, plus Silver Lake / Laurel Creek / Columbia Lake), rasterised with an exact even-odd fill; piers stamped as land. Data © OpenStreetMap contributors, ODbL — see CREDITS.md. Humber shoreline offset 29.2 m → ~1.3 m median.
 - Terrain (ring, skirts and physics) is kept ≥ 17 cm off the water plane: 0 cells / 0 ring vertices within 15 cm.
 - No more sinking on mis-flagged shore cells: a DEM-only mask is ignored and physics follows the drawn mesh near the water.
@@ -227,7 +227,7 @@ Bench numbers (flat dry road, assists on):
 
 ### v1.3.1e (package 1.3.6) — Overpass mirror failover
 
-- **Online OSM on Cursor box / flaky TLS:** `overpass-api.de` often fails with TLS unexpected EOF here; **kumi** and **maps.mail.ru** respond. Vite primary `/api/overpass` now proxies **kumi**; secondary `/api/overpass-mailru` → mail.ru; `/api/overpass-de` last-resort only. Legacy `/api/overpass-kumi` kept as kumi alias. Exact `^…$` proxy contexts so `/api/overpass` does not steal `/api/overpass-*`.
+- **Online OSM on Cursor box / flaky TLS:** `overpass-api.de` often fails with TLS unexpected EOF here; **kumi** responds (maps.mail.ru no longer used). Vite primary `/api/overpass` now proxies **kumi**; secondary `/api/overpass-mailru` → mail.ru; `/api/overpass-de` last-resort only. Legacy `/api/overpass-kumi` kept as kumi alias. Exact `^…$` proxy contexts so `/api/overpass` does not steal `/api/overpass-*`.
 - **Client:** race same-origin proxies first (no CORS), then healthy directs; do not let dead de burn the first race. Offline grid fallback still applies on true outages.
 - Does not change street-label logic from 1.3.1d. Web build only (no Electron rebuild).
 
@@ -418,7 +418,7 @@ Inspired by **Forza Motorsport 4 / Gran Turismo 5** feel — not a full sim clai
 1. Spawn sets a lat/lon **geo origin** (X east, Y up, Z south, meters — right-handed; fixed in v1.3.2, it used to be mirrored).
 2. **~0.01° tiles** load in a 5×5 neighborhood; distant tiles unload.
 3. Each tile: Terrarium DEM preload → Overpass highways + buildings → road ribbons + extruded footprints on elevation.
-4. In-memory tile cache; Overpass calls rate-limited; Vite proxies `/api/overpass` (kumi), `/api/overpass-mailru`, optional `/api/overpass-de` if CORS/TLS fails.
+4. In-memory tile cache; Overpass calls rate-limited; Vite proxies `/api/overpass` (kumi), optional `/api/overpass-de` if CORS/TLS fails.
 5. Per-tile offline road grid if Overpass times out (~10s); spawn never waits on the full 5×5 ring.
 
 ## Start cities
@@ -447,7 +447,7 @@ src/game/
 - Arcade/sim-cade physics, not FM/GT fidelity.
 - Visuals are Forza-**inspired**: CC0 photo textures on terrain/roads, but no satellite imagery, real car scans or landuse (parks, lakes) polygons yet.
 - Building count capped per tile for performance; no full city collision.
-- Overpass public instances can be slow, rate-limit, or TLS-fail (notably overpass-api.de on some clouds); v1.3.1e prefers kumi/mail.ru mirrors, then falls back to offline grids on true outages.
+- Overpass public instances can be slow, rate-limit, or TLS-fail (notably overpass-api.de on some clouds); v1.3.1e prefers the kumi mirror, then falls back to offline grids on true outages.
 - Not all OSM ways have `surface=*`; missing tags infer asphalt (or dirt for tracks).
 - Terrarium is a ~10 m bare-earth DEM — road grades are smoothed estimates, not surveyed pavement. Bridges are level between their ends (no arch); tunnels have no interior.
 - Inland lakes aren't drawn (only sea level); Lake Ontario shoreline in Toronto shows as terrain.

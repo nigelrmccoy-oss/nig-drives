@@ -179,12 +179,11 @@ const mirror = (name: string, direct: string, proxy: string, tier: 0 | 1): Mirro
 });
 
 const MIRRORS: Mirror[] = [
-  mirror('maps.mail.ru', 'https://maps.mail.ru/osm/tools/overpass/api/interpreter', '/api/overpass-mailru', 0),
   mirror('overpass-api.de', 'https://overpass-api.de/api/interpreter', '/api/overpass-de', 0),
   mirror('kumi', 'https://overpass.kumi.systems/api/interpreter', '/api/overpass-kumi', 1),
   mirror('private.coffee', 'https://overpass.private.coffee/api/interpreter', '/api/overpass-coffee', 1),
 ];
-/** v1.7: nigian's Ontario Overpass is the default first mirror. CORS allows a direct POST from the Vite dev origin and from Electron's null origin, so there is no Vite proxy. ?overpass=URL or localStorage 'nig-drives.overpassUrl' still override; ?overpass=public (or the same localStorage value) skips the local default and uses only the public mirrors (kumi, mail.ru, private.coffee, overpass-api.de). On a machine without the local server, one short failure disables it for the rest of this session. */
+/** v1.7: nigian's Ontario Overpass is the default first mirror. CORS allows a direct POST from the Vite dev origin and from Electron's null origin, so there is no Vite proxy. ?overpass=URL or localStorage 'nig-drives.overpassUrl' still override; ?overpass=public (or the same localStorage value) skips the local default and uses only the public mirrors (kumi, private.coffee, overpass-api.de; maps.mail.ru removed 2026-11-28 at Nigel's request). On a machine without the local server, one short failure disables it for the rest of this session. */
 const LOCAL_OVERPASS = 'http://127.0.0.1:12346/api/interpreter';
 const LOCAL_ATTEMPT_MS = 3_000;
 const isLoopbackOverpass = (url: string): boolean => /^https?:\/\/(127\.0\.0\.1|\[::1\]|localhost)[:/]/i.test(url);
