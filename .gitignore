@@ -33,3 +33,8 @@ release
 
 # v1.5.0a baked DEM tiles (scripts/bake-dem.py)
 public/dem/
+
+# Env files and secrets (do not commit)
+.env
+.env.*
+!.env.example
