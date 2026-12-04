@@ -28,7 +28,7 @@ import { Splash } from './visuals/Splash';
 import { routeProgress, clearRoute, nav, setRoute } from './nav/route';
 import { geocode, fetchRoute, hasTomTomKey } from './nav/tomtom';
 import { DrivePanel } from './ui/DrivePanel';
-import { AutoDriver, AP_PROFILES } from './nav/autopilot';
+import { AutoDriver, AP_PROFILES, limitKmh } from './nav/autopilot';
 import { signalState } from './map/TrafficControls';
 
 /** v1.3.4: seconds in water before the car is put back on the last dry road point. */
@@ -766,11 +766,26 @@ export class Game {
     const contact = this.sampleWheelContacts(v, surface.height, dt);
     let h = contact.bodyY;
     if (!Number.isFinite(h)) h = 0;
+    if (this.autopilotOn) {
+      const i = this.input;
+      if (i.forward || i.back || i.left || i.right || i.brake || Math.abs(i.steer) > 0.15 || i.throttle > 0.1 || i.brakeAxis > 0.1) {
+        this.autopilotOn = false;
+        this.hud.setStatus('Driver takeover: autopilot off');
+      } else if (nav.active) {
+        const hit = this.tiles.roadIndex.nearest(v.position.x, v.position.z, 12);
+        const limit = hit ? limitKmh(hit.line.highway, hit.line.spec?.maxKmh) : 50;
+        const remaining = nav.cum[nav.cum.length - 1] - nav.cum[nav.lastIndex];
+        this.autoDriver.drive(v.position.x, v.position.z, v.getCompassHeading(), v.speed, nav.points, nav.lastIndex, limit, remaining);
+      } else {
+        this.autopilotOn = false;
+        this.hud.setStatus('Route ended: autopilot off');
+      }
+    }
     if (!this.slewOn) {
       for (let s = 0; s < this.simSpeed; s++) {
         this.vehicle.update(
           dt,
-          this.input,
+          this.autopilotOn ? this.autoDriver : this.input,
           {
             weather: this.env.weather,
             gripMul: this.env.getGripMultiplier(),
