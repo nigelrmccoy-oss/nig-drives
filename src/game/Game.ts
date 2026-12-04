@@ -896,10 +896,6 @@ export class Game {
           this.autopilotOn = false;
           this.hud.setStatus('Arrived — autopilot off');
         }
-      } else if (this.autopilotOn) {
-        // If navigation is no longer active while autopilot is on, turn it off
-        this.autopilotOn = false;
-        this.hud.setStatus('Arrived — autopilot off');
       }
     }
     this.hud.setAssists(this.vehicle.getAssistFlags());
