@@ -1,4 +1,5 @@
 import type { PiClass } from '../tuning/piRating';
+import { EVENTS, medalFor, type CareerEvent, type Medal as EventMedal } from './events';
 import { readVersioned, writeVersioned, nowIso } from '../save/storage';
 import { getActiveDriver } from '../save/drivers';
 
@@ -20,7 +21,7 @@ export interface CareerDoc {
   owned: string[];
   unlocked: PiClass[];
   best: Record<string, number>;
-  medals: Record<string, Medal>;
+  medals: Record<string, EventMedal>;
 }
 
 function careerKey(): string {
@@ -63,4 +64,28 @@ export function saveCareer(doc: CareerDoc): void {
 /** Credits from the D–R score: 200 → 4,800; 300 → 10,800; 600 → 43,200; 900 → 97,200. */
 export function carPrice(score: number): number {
   return Math.round((score * score * 0.12) / 100) * 100;
+}
+
+/** Gold pays 100%, silver 60%, bronze 30% of the payout; repeats of an event already medalled pay a quarter. Medalling every event of a class unlocks the next class. */
+export function finishEvent(ev: CareerEvent, timeS: number): { medal: EventMedal | null; credits: number; unlockedNow: PiClass | null } {
+  const doc = loadCareer();
+  const medal = medalFor(ev, timeS);
+  const had = doc.medals[ev.id];
+  let credits = 0;
+  if (medal) {
+    const share = medal === 'gold' ? 1 : medal === 'silver' ? 0.6 : 0.3;
+    credits = Math.round(ev.payout * share * (had ? 0.25 : 1));
+    const rank: Record<EventMedal, number> = { gold: 3, silver: 2, bronze: 1 };
+    if (!had || rank[medal] > rank[had]) doc.medals[ev.id] = medal;
+  }
+  if (doc.best[ev.id] === undefined || timeS < doc.best[ev.id]) doc.best[ev.id] = timeS;
+  doc.credits += credits;
+  let unlockedNow: PiClass | null = null;
+  const next = CLASS_ORDER[CLASS_ORDER.indexOf(ev.cls) + 1];
+  if (next && !doc.unlocked.includes(next) && EVENTS.filter((e) => e.cls === ev.cls).every((e) => doc.medals[e.id])) {
+    doc.unlocked.push(next);
+    unlockedNow = next;
+  }
+  saveCareer(doc);
+  return { medal, credits, unlockedNow };
 }
