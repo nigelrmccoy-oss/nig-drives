@@ -89,3 +89,14 @@ export function finishEvent(ev: CareerEvent, timeS: number): { medal: EventMedal
   saveCareer(doc);
   return { medal, credits, unlockedNow };
 }
+
+export function buyCar(modelId: string, price: number, cls: PiClass): { ok: boolean; error?: string } {
+  const doc = loadCareer();
+  if (doc.owned.includes(modelId)) return { ok: false, error: 'Already in your garage' };
+  if (!doc.unlocked.includes(cls)) return { ok: false, error: `Class ${cls} is locked` };
+  if (doc.credits < price) return { ok: false, error: 'Not enough credits' };
+  doc.credits -= price;
+  doc.owned.push(modelId);
+  saveCareer(doc);
+  return { ok: true };
+}
