@@ -39,6 +39,12 @@ export const EVENTS: CareerEvent[] = [
   { id: 's-0200', name: '0–200 km/h', cls: 'S', kind: 'accel', target: 200, gold: 12.0, silver: 14.0, bronze: 17.0, payout: 30000 },
   { id: 'r-drag', name: '402 m drag', cls: 'R', kind: 'drag', target: 402, gold: 10.8, silver: 11.5, bronze: 12.3, payout: 45000 },
   { id: 'r-0200', name: '0–200 km/h', cls: 'R', kind: 'accel', target: 200, gold: 9.0, silver: 11.0, bronze: 13.0, payout: 40000 },
+  { id: 'd-0200', name: '0–200 km/h', cls: 'D', kind: 'accel', target: 200, gold: 10.0, silver: 12.0, bronze: 14.0, payout: 18000 },
+  { id: 'c-0200', name: '0–200 km/h', cls: 'C', kind: 'accel', target: 200, gold: 8.0, silver: 9.5, bronze: 11.0, payout: 24000 },
+  { id: 'b-0200', name: '0–200 km/h', cls: 'B', kind: 'accel', target: 200, gold: 7.0, silver: 8.0, bronze: 9.0, payout: 28000 },
+  { id: 'a-0300', name: '0–300 km/h', cls: 'A', kind: 'accel', target: 300, gold: 6.0, silver: 7.0, bronze: 8.0, payout: 32000 },
+  { id: 's-0300', name: '0–300 km/h', cls: 'S', kind: 'accel', target: 300, gold: 5.0, silver: 5.5, bronze: 6.0, payout: 36000 },
+  { id: 'r-0300', name: '0–300 km/h', cls: 'R', kind: 'accel', target: 300, gold: 4.5, silver: 5.0, bronze: 5.5, payout: 40000 },
 ];
 
 export function medalFor(ev: CareerEvent, timeS: number): Medal | null {
