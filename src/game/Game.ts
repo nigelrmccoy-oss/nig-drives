@@ -90,6 +90,7 @@ export class Game {
   private pmrem: THREE.PMREMGenerator;
   private lastGroundY = 0;
   private hintT = -1;
+  private aerialAutoDone = false;
   /** v1.3.4 water stop: time in water, last dry on-road pose, splash. */
   private waterTime = 0;
   private lastDry: { x: number; z: number; y: number; heading: number } | null = null;
@@ -279,6 +280,7 @@ export class Game {
     loadingText.textContent = `Loading ${city.name}: OSM roads + Terrarium elevation…`;
 
     this.tiles = new TileManager(this.scene, city.lat, city.lon, this.textures, this.quality);
+    this.aerialAutoDone = false;
     this.hintT = loadSettings().firstDriveHintsDone ? -1 : 0;
     this.tiles.setWeatherSurface(this.env.weather);
     if (wantsForcedFallback()) {
@@ -649,6 +651,13 @@ export class Game {
     if (this.input.consumeCameraToggle()) {
       this.chase.toggle();
       this.hud.setCameraMode(this.chase.mode);
+    }
+    if (!this.aerialAutoDone && this.tiles.sat.available) {
+      this.aerialAutoDone = true;
+      if (loadSettings().aerialOnStart && !this.tiles.sat.enabled) {
+        this.tiles.sat.setEnabled(true);
+        this.hud.setImageryAttribution(this.tiles.sat.attribution);
+      }
     }
     if (this.input.consumeImageryToggle()) {
       const sat = this.tiles.sat;
