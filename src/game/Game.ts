@@ -653,11 +653,11 @@ export class Game {
     if (this.input.consumeImageryToggle()) {
       const sat = this.tiles.sat;
       if (!sat.available) {
-        this.hud.setStatus(SatelliteImagery.token() ? 'Satellite imagery unavailable (offline or key rejected)' : 'Satellite imagery needs VITE_CESIUM_ION_TOKEN in .env.local');
+        this.hud.setStatus(SatelliteImagery.token() ? 'Satellite imagery unavailable (offline or key rejected)' : 'Aerial imagery: no Ontario coverage here and no VITE_CESIUM_ION_TOKEN in .env.local');
       } else {
         sat.setEnabled(!sat.enabled);
         this.hud.setImageryAttribution(sat.enabled ? sat.attribution : '');
-        this.hud.setStatus(sat.enabled ? 'Satellite ground on (Bing Aerial, no labels)' : 'Satellite ground off');
+        this.hud.setStatus(sat.enabled ? 'Aerial ground on (no labels)' : 'Aerial ground off');
       }
     }
     if (this.input.consumeWeatherCycle()) this.cycleWeather();
