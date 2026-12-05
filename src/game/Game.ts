@@ -685,15 +685,19 @@ export class Game {
       }
     }
     if (this.input.consumePanelToggle()) this.drivePanel.toggle();
-    if (this.input.consumeAutopilotToggle()) this.toggleAutopilot();
+    if (this.input.consumeAutopilotToggle()) {
+      this.toggleAutopilot();
+      if (!this.autopilotOn) this.simSpeed = Math.min(this.simSpeed, 16);
+    }
     if (this.input.consumeAutopilotProfile()) this.cycleAutopilotProfile();
     this.tiles.controls.update(performance.now() / 1000);
     if (this.input.consumeSimFaster()) {
-      this.simSpeed = Math.min(this.simSpeed * 2, 16);
+      this.simSpeed = Math.min(this.simSpeed * 2, this.autopilotOn && nav.active ? 64 : 16);
       this.hud.setStatus(`Sim speed ${this.simSpeed}×`);
     }
     if (this.input.consumeSimSlower()) {
       this.simSpeed = Math.max(this.simSpeed / 2, 1);
+      if (this.simSpeed > 16 && !this.autopilotOn && !nav.active) this.simSpeed = 16;
       this.hud.setStatus(`Sim speed ${this.simSpeed}×`);
     }
     if (this.input.consumeSlewToggle()) {
@@ -783,33 +787,58 @@ export class Game {
       }
     }
     if (!this.slewOn) {
-      for (let s = 0; s < this.simSpeed; s++) {
-        this.vehicle.update(
-          dt,
-          this.autopilotOn ? this.autoDriver : this.input,
-          {
-            weather: this.env.weather,
-            gripMul: this.env.getGripMultiplier(),
-            accelBrakeMul: this.env.getAccelBrakeMultiplier(),
-          },
-          {
-            roadFactor: surface.roadFactor,
-            grip: surface.grip,
-            noise: surface.noise,
-          },
-        );
-      }
-      h = this.applyVertical(v, h, dt);
-      this.vehicle.mesh.position.y = h;
-      this.updateWater(dt, surface.kind, surface.roadFactor);
-      // v1.3.4 P2: push the car out of building walls
-      const push = this.tiles.pushOutOfBuildings(v.position.x, v.position.z, CAR_COLLIDE_R, surface.roadFactor > 0.5, v.position.y);
-      if (push) {
-        v.position.x += push.dx;
-        v.position.z += push.dz;
-        v.blockAlong(push.nx, push.nz);
-        v.mesh.position.x = v.position.x;
-        v.mesh.position.z = v.position.z;
+      if (this.simSpeed <= 16) {
+        for (let s = 0; s < this.simSpeed; s++) {
+          this.vehicle.update(
+            dt,
+            this.autopilotOn ? this.autoDriver : this.input,
+            {
+              weather: this.env.weather,
+              gripMul: this.env.getGripMultiplier(),
+              accelBrakeMul: this.env.getAccelBrakeMultiplier(),
+            },
+            {
+              roadFactor: surface.roadFactor,
+              grip: surface.grip,
+              noise: surface.noise,
+            },
+          );
+        }
+        h = this.applyVertical(v, h, dt);
+        this.vehicle.mesh.position.y = h;
+        this.updateWater(dt, surface.kind, surface.roadFactor);
+        // v1.3.4 P2: push the car out of building walls
+        const push = this.tiles.pushOutOfBuildings(v.position.x, v.position.z, CAR_COLLIDE_R, surface.roadFactor > 0.5, v.position.y);
+        if (push) {
+          v.position.x += push.dx;
+          v.position.z += push.dz;
+          v.blockAlong(push.nx, push.nz);
+          v.mesh.position.x = v.position.x;
+          v.mesh.position.z = v.position.z;
+        }
+      } else if (this.autopilotOn && nav.active) {
+        const hit = this.tiles.roadIndex.nearest(v.position.x, v.position.z, 12);
+        const limit = hit ? limitKmh(hit.line.highway, hit.line.spec?.maxKmh) : 50;
+        const targetSpeed = limit / 3.6;
+        const prog = routeProgress(v.position.x, v.position.z);
+        if (prog) {
+          const along = prog.index === nav.cum.length - 1 ? nav.cum[nav.cum.length - 1] : nav.cum[prog.index] + (prog.index < nav.cum.length - 1 ? (prog.index + 1 - prog.index) * (prog.remainingM / (nav.cum[nav.cum.length - 1] - nav.cum[prog.index])) : 0);
+          const newAlong = Math.min(nav.cum[nav.cum.length - 1], along + targetSpeed * dt * this.simSpeed);
+          let i = 0;
+          while (i < nav.cum.length - 1 && nav.cum[i + 1] < newAlong) i++;
+          const t = (newAlong - nav.cum[i]) / (nav.cum[i + 1] - nav.cum[i]);
+          const x = nav.points[i].x + t * (nav.points[i + 1].x - nav.points[i].x);
+          const z = nav.points[i].z + t * (nav.points[i + 1].z - nav.points[i].z);
+          const dx = nav.points[i + 1].x - nav.points[i].x;
+          const dz = nav.points[i + 1].z - nav.points[i].z;
+          const bearing = Math.atan2(dx, -dz);
+          v.setPose(x, z, Vehicle.compassToYaw(bearing));
+          const y = this.tiles.sampleSurface(x, z, v.position.y).height;
+          v.position.y = Number.isFinite(y) ? y : h;
+          v.mesh.position.y = v.position.y;
+        }
+      } else {
+        this.simSpeed = 16;
       }
     } else {
       const r = SLEW_RATES[this.slewRateIdx];
@@ -830,6 +859,9 @@ export class Game {
       if (this.input.isHeld('slew_down')) v.position.y -= r * 0.5 * dt;
       v.setPose(v.position.x, v.position.z, v.heading);
       v.mesh.position.y = v.position.y;
+      if (this.input.forward || this.input.back || this.input.left || this.input.right || this.input.brake || Math.abs(this.input.steer) > 0.15 || this.input.throttle > 0.1 || this.input.brakeAxis > 0.1) {
+        this.simSpeed = 1;
+      }
     }
 
     if (
