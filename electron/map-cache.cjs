@@ -4,7 +4,7 @@ const { createHash } = require('node:crypto');
 let CAP = 16 * 1024 ** 3;
 exports.installMapCache = (ipc, dir, owner) => {
   const filename = key => {
-    if (typeof key !== 'string' || key.length > 2048 || !/^(v1\d\d:|dem:)/.test(key)) throw new Error('Invalid map key');
+    if (typeof key !== 'string' || key.length > 2048 || !/^(v1\d\d:|dem:|img:)/.test(key)) throw new Error('Invalid map key');
     return path.join(dir, createHash('sha256').update(key).digest('hex') + '.json');
   };
   const indexPath = path.join(dir, 'index.json');
