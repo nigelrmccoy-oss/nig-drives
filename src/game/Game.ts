@@ -31,6 +31,8 @@ import { DrivePanel } from './ui/DrivePanel';
 import { NavScreen } from './ui/NavScreen';
 import { AutoDriver, AP_PROFILES, limitKmh } from './nav/autopilot';
 import { signalState } from './map/TrafficControls';
+import { EventRun } from './career/events';
+import { finishEvent } from './career/career';
 
 /** v1.3.4: seconds in water before the car is put back on the last dry road point. */
 const WATER_RESET_S = 2.2;
@@ -63,6 +65,8 @@ export interface GameStartOptions {
   at?: { lat: number; lon: number; headingDeg?: number };
   /** v1.7: destination typed on the start menu; routed once the map is up. */
   destQuery?: string;
+  /** v1.7: career event id; the run is timed and paid out. */
+  careerEvent?: string;
 }
 
 export class Game {
@@ -92,6 +96,7 @@ export class Game {
   private pmrem: THREE.PMREMGenerator;
   private lastGroundY = 0;
   private hintT = -1;
+  private eventRun: EventRun | null = null;
   private aerialAutoDone = false;
   /** v1.3.4 water stop: time in water, last dry on-road pose, splash. */
   private waterTime = 0;
@@ -283,6 +288,7 @@ export class Game {
     loadingText.textContent = `Loading ${city.name}: OSM roads + Terrarium elevation…`;
 
     this.tiles = new TileManager(this.scene, city.lat, city.lon, this.textures, this.quality);
+    this.eventRun = opts.careerEvent ? new EventRun(opts.careerEvent) : null;
     this.aerialAutoDone = false;
     this.hintT = loadSettings().firstDriveHintsDone ? -1 : 0;
     this.tiles.setWeatherSurface(this.env.weather);
@@ -819,6 +825,17 @@ export class Game {
         }
         h = this.applyVertical(v, h, dt);
         this.vehicle.mesh.position.y = h;
+        if (this.eventRun) {
+          const r = this.eventRun.update(dt, v.speed);
+          if (r.done) {
+            const ev = this.eventRun.ev;
+            const res = finishEvent(ev, r.timeS);
+            this.hud.setStatus(`${ev.name}: ${r.timeS.toFixed(2)} s · ${res.medal ?? 'no medal'} · +${res.credits.toLocaleString()} cr${res.unlockedNow ? ' · Class ' + res.unlockedNow + ' unlocked' : ''}`);
+            this.eventRun = null;
+          } else {
+            this.hud.setStatus(r.text);
+          }
+        }
         this.updateWater(dt, surface.kind, surface.roadFactor);
         // v1.3.4 P2: push the car out of building walls
         const push = this.tiles.pushOutOfBuildings(v.position.x, v.position.z, CAR_COLLIDE_R, surface.roadFactor > 0.5, v.position.y);
