@@ -2,6 +2,7 @@ import type { PiClass } from '../tuning/piRating';
 import { EVENTS, medalFor, type CareerEvent, type Medal as EventMedal } from './events';
 import { readVersioned, writeVersioned, nowIso } from '../save/storage';
 import { getActiveDriver } from '../save/drivers';
+import { PACK_VEHICLE_IDS } from '../vehicles/Vehicle';
 
 export const CAREER_SCHEMA = 1;
 
@@ -99,4 +100,10 @@ export function buyCar(modelId: string, price: number, cls: PiClass): { ok: bool
   doc.owned.push(modelId);
   saveCareer(doc);
   return { ok: true };
+}
+
+/** Returns the list of vehicles available for purchase (not already owned). */
+export function availableCars(): string[] {
+  const doc = loadCareer();
+  return PACK_VEHICLE_IDS.filter((id) => !doc.owned.includes(id));
 }
