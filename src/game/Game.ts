@@ -236,6 +236,7 @@ export class Game {
     this.lastOpts = opts;
     this.stopLoop();
     this.clearWorld();
+    clearRoute();
     if (opts.quality && opts.quality !== this.quality.level) {
       saveQualityLevel(opts.quality);
       this.applyQuality(QUALITY[opts.quality]);
