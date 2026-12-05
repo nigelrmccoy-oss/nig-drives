@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { GeoOrigin } from './geo';
+import { cachedImagery } from './OverpassCache';
 
 /**
  * v1.5.0b optional satellite imagery for the near terrain ring.
@@ -149,7 +150,19 @@ export class SatelliteImagery {
         img.crossOrigin = 'anonymous';
         img.onload = () => res(img);
         img.onerror = () => res(null);
-        img.src = url;
+        if (this.ontario && url.startsWith(OIWMS)) {
+          /* v1.7: Ontario tiles are kept on disk (licence allows it); Bing stays HTTP-cache only */
+          cachedImagery(url)
+            .then((blob) => {
+              const obj = URL.createObjectURL(blob);
+              img.onload = () => { URL.revokeObjectURL(obj); res(img); };
+              img.onerror = () => { URL.revokeObjectURL(obj); img.onerror = () => res(null); img.onload = () => res(img); img.src = url; };
+              img.src = obj;
+            })
+            .catch(() => { img.src = url; });
+        } else {
+          img.src = url;
+        }
       });
       this.tiles.set(key, p);
       if (this.tiles.size > 220) this.tiles.delete(this.tiles.keys().next().value as string);
