@@ -70,6 +70,7 @@ export class SatelliteImagery {
   available = false;
   attribution = '';
   private meta: BingMeta | null = null;
+  private ontario = false;
   private origin: GeoOrigin | null = null;
   private cx = Number.NaN;
   private cz = Number.NaN;
@@ -90,6 +91,13 @@ export class SatelliteImagery {
   /** Resolve the imagery endpoint. Resolves false (and stays off) when there is no key or it fails. */
   async init(origin: GeoOrigin): Promise<boolean> {
     this.origin = origin;
+    const here = origin.toLatLon(0, 0);
+    if (await ontarioCovers(here.lat, here.lon)) {
+      this.ontario = true;
+      this.attribution = 'Imagery: Ontario Imagery Web Map Service, Land Information Ontario · Contains information licensed under the Open Government Licence – Ontario';
+      this.available = true;
+      return true;
+    }
     const token = SatelliteImagery.token();
     if (!token) return false;
     try {
@@ -134,10 +142,8 @@ export class SatelliteImagery {
     const key = `${tx}/${ty}`;
     let p = this.tiles.get(key);
     if (!p) {
-      const m = this.meta!;
-      const url = m.template
-        .replace('{subdomain}', m.subdomains[(tx + ty) % m.subdomains.length])
-        .replace('{quadkey}', quadkey(tx, ty, ZOOM));
+      const m = this.meta;
+      const url = this.ontario || !m ? `${OIWMS}/MapServer/tile/${ZOOM}/${ty}/${tx}` : m.template.replace('{subdomain}', m.subdomains[(tx + ty) % m.subdomains.length]).replace('{quadkey}', quadkey(tx, ty, ZOOM));
       p = new Promise((res) => {
         const img = new Image();
         img.crossOrigin = 'anonymous';
