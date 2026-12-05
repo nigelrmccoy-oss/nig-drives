@@ -28,6 +28,7 @@ import { Splash } from './visuals/Splash';
 import { routeProgress, clearRoute, nav, setRoute } from './nav/route';
 import { geocode, fetchRoute, hasTomTomKey } from './nav/tomtom';
 import { DrivePanel } from './ui/DrivePanel';
+import { NavScreen } from './ui/NavScreen';
 import { AutoDriver, AP_PROFILES, limitKmh } from './nav/autopilot';
 import { signalState } from './map/TrafficControls';
 
@@ -74,6 +75,7 @@ export class Game {
   private minimap: Minimap;
   private telemetryPlus: TelemetryPlus;
   private drivePanel: DrivePanel;
+  private navScreen: NavScreen;
   private panelAcc = 0;
   private env: Environment;
   private loadingEl: HTMLElement;
@@ -183,6 +185,7 @@ export class Game {
       },
     }, this.minimap.getSize());
 
+    this.navScreen = new NavScreen(parent);
     this.loadingEl = document.createElement('div');
     this.loadingEl.id = 'loading-overlay';
     this.loadingEl.innerHTML = `<div class="spinner"></div><div id="loading-text">Loading OpenStreetMap roads…</div>`;
@@ -352,6 +355,7 @@ export class Game {
 
     this.hud.show();
     this.minimap.setVisible(true);
+    this.navScreen.setVisible(true);
     this.loadingEl.classList.remove('visible');
 
     this.waterTime = 0;
@@ -1120,6 +1124,7 @@ export class Game {
     this.minimap.setVisible(false);
     this.telemetryPlus.setVisible(false);
     this.drivePanel.setVisible(false);
+    this.navScreen.setVisible(false);
     this.clearWorld();
   }
 
@@ -1129,6 +1134,7 @@ export class Game {
     this.engineSound.dispose();
     this.minimap.dispose();
     this.drivePanel.dispose();
+    this.navScreen.dispose();
     this.input.dispose();
     this.env.dispose();
     window.removeEventListener('resize', this.onResize);
