@@ -1,6 +1,6 @@
-import { loadCareer, CLASS_ORDER, type CareerDoc } from '../career/career';
+import { loadCareer, CLASS_ORDER, carPrice, buyCar, type CareerDoc } from '../career/career';
 import { EVENTS } from '../career/events';
-import { VEHICLE_SPECS } from '../vehicles/Vehicle';
+import { VEHICLE_SPECS, PACK_VEHICLE_IDS } from '../vehicles/Vehicle';
 import { physicsSpecFor } from '../physics/deriveSpec';
 import { ratePi, type PiResult } from '../tuning/piRating';
 
@@ -36,7 +36,7 @@ export class CareerMenu {
       const r = this.rate(id);
       return `<button type="button" class="choice ${id === this.car ? 'selected' : ''}" data-owned="${id}"><strong>${VEHICLE_SPECS[id].name}</strong><span>${r.class} ${r.score}</span></button>`;
     }).join('');
-    this.root.innerHTML = `<div class="menu-card"><h2>Career</h2><p class="hint-line">Credits: ${c.credits.toLocaleString()} · Classes open: ${c.unlocked.join(' ')}</p><div class="section-label">Your cars</div><div class="choice-row variants pack-list">${owned}</div>${this.eventsHtml(c)}<div id="career-dealer"></div><div class="choice-row"><button type="button" class="choice selected" id="career-close"><strong>Back</strong><span>Main menu</span></button></div></div>`;
+    this.root.innerHTML = `<div class="menu-card"><h2>Career</h2><p class="hint-line">Credits: ${c.credits.toLocaleString()} · Classes open: ${c.unlocked.join(' ')}</p><div class="section-label">Your cars</div><div class="choice-row variants pack-list">${owned}</div>${this.eventsHtml(c)}${this.dealerHtml(c)}<div class="choice-row"><button type="button" class="choice selected" id="career-close"><strong>Back</strong><span>Main menu</span></button></div></div>`;
     this.root.querySelectorAll('[data-owned]').forEach((b) => b.addEventListener('click', () => {
       this.car = (b as HTMLElement).dataset.owned ?? '';
       this.render();
@@ -44,6 +44,14 @@ export class CareerMenu {
     this.root.querySelectorAll('[data-event]').forEach((b) => b.addEventListener('click', () => {
       const id = (b as HTMLElement).dataset.event;
       if (id && this.car) this.onDrive?.(this.car, id);
+    }));
+    this.root.querySelectorAll('[data-buy]').forEach((b) => b.addEventListener('click', () => {
+      const id = (b as HTMLElement).dataset.buy ?? '';
+      const r = this.rate(id);
+      const res = buyCar(id, carPrice(r.score), r.class);
+      if (res.ok) this.car = id;
+      else alert(res.error);
+      this.render();
     }));
     this.root.querySelector('#career-close')?.addEventListener('click', () => this.hide());
   }
@@ -59,5 +67,15 @@ export class CareerMenu {
       return `<button type="button" class="choice" data-event="${e.id}" ${open && fits ? '' : 'disabled'}><strong>${e.cls} · ${e.name}</strong><span>${info}</span></button>`;
     }).join('');
     return `<div class="section-label">Events (pick a car above first)</div><div class="choice-row variants pack-list">${rows}</div>`;
+  }
+
+  private dealerHtml(c: CareerDoc): string {
+    const rows = PACK_VEHICLE_IDS.filter((id) => !c.owned.includes(id)).map((id) => {
+      const r = this.rate(id);
+      const price = carPrice(r.score);
+      const open = c.unlocked.includes(r.class);
+      return `<button type="button" class="choice" data-buy="${id}" ${open && c.credits >= price ? '' : 'disabled'}><strong>${VEHICLE_SPECS[id].name}</strong><span>${r.class} ${r.score} · ${price.toLocaleString()} cr${open ? '' : ' · locked'}</span></button>`;
+    }).join('');
+    return `<div class="section-label">Dealer</div><div class="choice-row variants pack-list">${rows}</div>`;
   }
 }
