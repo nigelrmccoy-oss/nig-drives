@@ -74,6 +74,7 @@ export class StartMenu {
   onTune: ((id: VehicleId) => void) | null = null;
   onOptions: (() => void) | null = null;
   onTutorial: (() => void) | null = null;
+  onCareer: (() => void) | null = null;
 
   constructor(parent: HTMLElement, onStart: (sel: StartSelection) => void) {
     this.onStart = onStart;
@@ -270,6 +271,7 @@ export class StartMenu {
           <button type="button" id="tune-btn" class="secondary-btn">Tune / upgrades</button>
           <button type="button" id="options-btn" class="secondary-btn">Options</button>
           <button type="button" id="tut-btn" class="secondary-btn">Tutorial</button>
+          <button type="button" id="career-btn" class="secondary-btn">Career</button>
           <button type="button" id="dyno-btn" class="secondary-btn">Dyno: ${VEHICLE_SPECS[this.vehicle].variantLabel}</button>
         </div>
 
@@ -361,6 +363,7 @@ export class StartMenu {
     });
     this.root.querySelector('#options-btn')?.addEventListener('click', () => this.onOptions?.());
     this.root.querySelector('#tut-btn')?.addEventListener('click', () => this.onTutorial?.());
+    this.root.querySelector('#career-btn')?.addEventListener('click', () => this.onCareer?.());
     this.showPreview();
     this.showModelCredit();
     this.root.querySelector('#credits-link')?.addEventListener('click', () => openCredits(this.root));
