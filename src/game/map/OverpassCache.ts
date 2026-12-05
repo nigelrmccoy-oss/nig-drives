@@ -180,6 +180,21 @@ function fromB64(s: string): Uint8Array {
   return bytes;
 }
 
+/** v1.7: Ontario aerial imagery tiles (Open Government Licence – Ontario allows keeping copies) in the same map store and 16 GB budget as roads and DEM. Never use this for Bing / Cesium ion imagery: their terms allow browser HTTP caching only. */
+export async function cachedImagery(url: string): Promise<Blob> {
+  const key = 'img:' + url;
+  const old = await cacheGet<unknown>(key);
+  if (old && old.data && typeof old.data === 'object' && 'fmt' in old.data && old.data.fmt === 'img64' && 'b64' in old.data) {
+    const type = 'type' in old.data && typeof old.data.type === 'string' ? old.data.type : 'image/jpeg';
+    return new Blob([new Uint8Array(fromB64(old.data.b64 as string))], { type });
+  }
+  const res = await fetch(url);
+  if (!res.ok) throw new Error('imagery ' + res.status);
+  const blob = await res.blob();
+  await cachePut(key, { fmt: 'img64', type: blob.type || 'image/jpeg', b64: toB64(new Uint8Array(await blob.arrayBuffer())) });
+  return blob;
+}
+
 export async function cachedDem(url: string, signal: AbortSignal): Promise<Blob> {
   const key = `dem:${url}`;
   const old = await cacheGet<unknown>(key);
