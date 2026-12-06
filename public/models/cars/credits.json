@@ -13,7 +13,7 @@
   "author": "Res1n",
   "url": "https://sketchfab.com/3d-models/audi-ur-quattro-666ad4fc69b64218b74360cf9b5eac83",
   "licence": "CC-BY-4.0",
-  "changes": "Baked world transforms; oriented Y-up, +Z forward; uniformly scaled to real length 4.404 m; origin at ground level, centred between axles (or body centre if axles unknown). No separate wheel_* pivots (wheel meshes were unnamed or merged). Textures converted to WebP (max 2048) and meshopt-compressed. After scale, width is +7.1% vs spec, height -2.6% (mirrors/spoilers included)."
+  "changes": "Baked world transforms; oriented Y-up, +Z forward; uniformly scaled to real length 4.404 m; origin at ground level, centred between axles (or body centre if axles unknown). No separate wheel_* pivots (wheel meshes were unnamed or merged). Textures converted to WebP (max 2048) and meshopt-compressed. After scale, width is +7.1% vs spec, height -2.6% (mirrors/spoilers included). Blender pass 2026-12: wheels split from the body into hub-centred wheel_FL/FR/RL/RR nodes (spin about X); model rotated 180 deg because it faced -Z (now +Z forward); decimated/cleaned to 148k tris; re-exported with meshopt + WebP."
  },
  {
   "id": "audi-rs2-avant-1994",
@@ -37,7 +37,7 @@
   "author": "BaseOptimal",
   "url": "https://sketchfab.com/3d-models/bmw-e46-m3-nightryder-sports-car-b28c766ffa714a1f9fc96392662e18a0",
   "licence": "CC-BY-4.0",
-  "changes": "Baked world transforms; oriented Y-up, +Z forward; uniformly scaled to real length 4.492 m; origin at ground level, centred between axles (or body centre if axles unknown). No separate wheel_* pivots (wheel meshes were unnamed or merged). Textures converted to WebP (max 2048) and meshopt-compressed. After scale, width is +6.5% vs spec, height +1.6% (mirrors/spoilers included). NightRyder custom livery on an E46 M3 body."
+  "changes": "Baked world transforms; oriented Y-up, +Z forward; uniformly scaled to real length 4.492 m; origin at ground level, centred between axles (or body centre if axles unknown). No separate wheel_* pivots (wheel meshes were unnamed or merged). Textures converted to WebP (max 2048) and meshopt-compressed. After scale, width is +6.5% vs spec, height +1.6% (mirrors/spoilers included). NightRyder custom livery on an E46 M3 body. Blender pass 2026-12: wheels split from the body into hub-centred wheel_FL/FR/RL/RR nodes (spin about X); decimated/cleaned to 41k tris; re-exported with meshopt + WebP."
  },
  {
   "id": "bus_diesel",
@@ -61,7 +61,7 @@
   "author": "Car design",
   "url": "https://sketchfab.com/3d-models/1970-chevrolet-chevelle-ss-454-20a3b6d790ac4dd4bf0858d1dfb18d55",
   "licence": "CC-BY-4.0",
-  "changes": "Baked world transforms; oriented Y-up, +Z forward; uniformly scaled to real length 5.009 m; origin at ground level, centred between axles (or body centre if axles unknown). No separate wheel_* pivots (wheel meshes were unnamed or merged). Textures converted to WebP (max 2048) and meshopt-compressed. After scale, width is -0.8% vs spec, height +4.3% (mirrors/spoilers included)."
+  "changes": "Baked world transforms; oriented Y-up, +Z forward; uniformly scaled to real length 5.009 m; origin at ground level, centred between axles (or body centre if axles unknown). No separate wheel_* pivots (wheel meshes were unnamed or merged). Textures converted to WebP (max 2048) and meshopt-compressed. After scale, width is -0.8% vs spec, height +4.3% (mirrors/spoilers included). Blender pass 2026-12: wheels split from the body into hub-centred wheel_FL/FR/RL/RR nodes (spin about X); decimated/cleaned to 155k tris; re-exported with meshopt + WebP."
  },
  {
   "id": "chevrolet-corvette-z06-2001",
@@ -69,7 +69,7 @@
   "author": "Randomness",
   "url": "https://sketchfab.com/3d-models/chevrolet-corvette-c5-blue-283f9ddde44f4caeacb544d4057dcd3d",
   "licence": "CC-BY-4.0",
-  "changes": "Baked world transforms; oriented Y-up, +Z forward; uniformly scaled to real length 4.564 m; origin at ground level, centred between axles (or body centre if axles unknown). No separate wheel_* pivots (wheel meshes were unnamed or merged). Textures converted to WebP (max 2048) and meshopt-compressed. After scale, width is +11.8% vs spec, height -0.4% (mirrors/spoilers included)."
+  "changes": "Baked world transforms; oriented Y-up, +Z forward; uniformly scaled to real length 4.564 m; origin at ground level, centred between axles (or body centre if axles unknown). No separate wheel_* pivots (wheel meshes were unnamed or merged). Textures converted to WebP (max 2048) and meshopt-compressed. After scale, width is +11.8% vs spec, height -0.4% (mirrors/spoilers included). Blender pass 2026-12: wheels split from the body into hub-centred wheel_FL/FR/RL/RR nodes (spin about X); model rotated 180 deg because it faced -Z (now +Z forward); decimated/cleaned to 44k tris; re-exported with meshopt + WebP."
  },
  {
   "id": "citroen-ds-21-1967",
@@ -85,7 +85,7 @@
   "author": "Korneev Nikita Kirillovich",
   "url": "https://sketchfab.com/3d-models/datsun-240z-45118a69ae0d4c7399968a51c96ff8d7",
   "licence": "CC-BY-4.0",
-  "changes": "Baked world transforms; oriented Y-up, +Z forward; uniformly scaled to real length 4.135 m; origin at ground level, centred between axles (or body centre if axles unknown). No separate wheel_* pivots (wheel meshes were unnamed or merged). Textures converted to WebP (max 2048) and meshopt-compressed. After scale, width is +7.0% vs spec, height -5.4% (mirrors/spoilers included)."
+  "changes": "Baked world transforms; oriented Y-up, +Z forward; uniformly scaled to real length 4.135 m; origin at ground level, centred between axles (or body centre if axles unknown). No separate wheel_* pivots (wheel meshes were unnamed or merged). Textures converted to WebP (max 2048) and meshopt-compressed. After scale, width is +7.0% vs spec, height -5.4% (mirrors/spoilers included). Blender pass 2026-12: wheels split from the body into hub-centred wheel_FL/FR/RL/RR nodes (spin about X); decimated/cleaned to 43k tris; re-exported with meshopt + WebP."
  },
  {
   "id": "dodge-viper-gts-1996",
@@ -93,7 +93,7 @@
   "author": "VuckyZ",
   "url": "https://sketchfab.com/3d-models/dodge-viper-gts-36b9a812a88f49248b351b17676bc6e7",
   "licence": "CC-BY-4.0",
-  "changes": "Baked world transforms; oriented Y-up, +Z forward; uniformly scaled to real length 4.488 m; origin at ground level, centred between axles (or body centre if axles unknown). No separate wheel_* pivots (wheel meshes were unnamed or merged). Textures converted to WebP (max 2048) and meshopt-compressed. After scale, width is +2.7% vs spec, height +4.7% (mirrors/spoilers included)."
+  "changes": "Baked world transforms; oriented Y-up, +Z forward; uniformly scaled to real length 4.488 m; origin at ground level, centred between axles (or body centre if axles unknown). No separate wheel_* pivots (wheel meshes were unnamed or merged). Textures converted to WebP (max 2048) and meshopt-compressed. After scale, width is +2.7% vs spec, height +4.7% (mirrors/spoilers included). Blender pass 2026-12: wheels split from the body into hub-centred wheel_FL/FR/RL/RR nodes (spin about X); model rotated 180 deg because it faced -Z (now +Z forward); decimated/cleaned to 31k tris; re-exported with meshopt + WebP."
  },
  {
   "id": "ferrari-f355-1995",
@@ -101,7 +101,7 @@
   "author": "Nieve5677",
   "url": "https://sketchfab.com/3d-models/ferrari-f355-f1-berlinetta-8814df8fce34410e95f43fef5741ffc1",
   "licence": "CC-BY-4.0",
-  "changes": "Baked world transforms; oriented Y-up, +Z forward; uniformly scaled to real length 4.250 m; origin at ground level, centred between axles (or body centre if axles unknown). No separate wheel_* pivots (wheel meshes were unnamed or merged). Textures converted to WebP (max 2048) and meshopt-compressed. After scale, width is +4.3% vs spec, height +2.3% (mirrors/spoilers included). High-poly F355 (≈796k tris after processing); no lighter CC-BY F355 was available."
+  "changes": "Baked world transforms; oriented Y-up, +Z forward; uniformly scaled to real length 4.250 m; origin at ground level, centred between axles (or body centre if axles unknown). No separate wheel_* pivots (wheel meshes were unnamed or merged). Textures converted to WebP (max 2048) and meshopt-compressed. After scale, width is +4.3% vs spec, height +2.3% (mirrors/spoilers included). High-poly F355 (≈796k tris after processing); no lighter CC-BY F355 was available. Blender pass 2026-12: wheels split from the body into hub-centred wheel_FL/FR/RL/RR nodes (spin about X); decimated/cleaned to 149k tris; re-exported with meshopt + WebP."
  },
  {
   "id": "fiat-500r-1972",
@@ -109,7 +109,7 @@
   "author": "freeReef",
   "url": "https://sketchfab.com/3d-models/fiat-nuova-500f-0d1548037b7641f2b8fb32da8556018e",
   "licence": "CC-BY-4.0",
-  "changes": "Baked world transforms; oriented Y-up, +Z forward; uniformly scaled to real length 2.970 m; origin at ground level, centred between axles (or body centre if axles unknown). No separate wheel_* pivots (wheel meshes were unnamed or merged). Textures converted to WebP (max 2048) and meshopt-compressed. After scale, width is -0.3% vs spec, height +3.1% (mirrors/spoilers included). Model is a Fiat Nuova 500F, same generation as the 500R."
+  "changes": "Baked world transforms; oriented Y-up, +Z forward; uniformly scaled to real length 2.970 m; origin at ground level, centred between axles (or body centre if axles unknown). No separate wheel_* pivots (wheel meshes were unnamed or merged). Textures converted to WebP (max 2048) and meshopt-compressed. After scale, width is -0.3% vs spec, height +3.1% (mirrors/spoilers included). Model is a Fiat Nuova 500F, same generation as the 500R. Blender pass 2026-12: wheels split from the body into hub-centred wheel_FL/FR/RL/RR nodes (spin about X); decimated/cleaned to 48k tris; re-exported with meshopt + WebP."
  },
  {
   "id": "ford-mustang-svt-cobra-1999",
@@ -117,7 +117,7 @@
   "author": "Spark_Customs",
   "url": "https://sketchfab.com/3d-models/1999-ford-mustang-svt-cobra-d524b59ca3c740b2bce3a5f44ae5e310",
   "licence": "CC-BY-4.0",
-  "changes": "Baked world transforms; oriented Y-up, +Z forward; uniformly scaled to real length 4.653 m; origin at ground level, centred between axles (or body centre if axles unknown). No separate wheel_* pivots (wheel meshes were unnamed or merged). Textures converted to WebP (max 2048) and meshopt-compressed. After scale, width is +10.1% vs spec, height -7.1% (mirrors/spoilers included)."
+  "changes": "Baked world transforms; oriented Y-up, +Z forward; uniformly scaled to real length 4.653 m; origin at ground level, centred between axles (or body centre if axles unknown). No separate wheel_* pivots (wheel meshes were unnamed or merged). Textures converted to WebP (max 2048) and meshopt-compressed. After scale, width is +10.1% vs spec, height -7.1% (mirrors/spoilers included). Blender pass 2026-12: wheels split from the body into hub-centred wheel_FL/FR/RL/RR nodes (spin about X); model rotated 180 deg because it faced -Z (now +Z forward); decimated/cleaned to 103k tris; re-exported with meshopt + WebP."
  },
  {
   "id": "ford-ranger-t6-2015",
@@ -165,7 +165,7 @@
   "author": "DisneyCars",
   "url": "https://sketchfab.com/3d-models/1991-honda-beat-pp1-66e802c0bf7c4bda8fc3bc177fcc5ccb",
   "licence": "CC-BY-4.0",
-  "changes": "Baked world transforms; oriented Y-up, +Z forward; uniformly scaled to real length 3.295 m; origin at ground level, centred between axles (or body centre if axles unknown). No separate wheel_* pivots (wheel meshes were unnamed or merged). Textures converted to WebP (max 2048) and meshopt-compressed. After scale, width is +11.4% vs spec, height -5.1% (mirrors/spoilers included). High-poly 1991 Beat PP1 (≈989k tris); no lighter textured road-car alternative was available."
+  "changes": "Baked world transforms; oriented Y-up, +Z forward; uniformly scaled to real length 3.295 m; origin at ground level, centred between axles (or body centre if axles unknown). No separate wheel_* pivots (wheel meshes were unnamed or merged). Textures converted to WebP (max 2048) and meshopt-compressed. After scale, width is +11.4% vs spec, height -5.1% (mirrors/spoilers included). High-poly 1991 Beat PP1 (≈989k tris); no lighter textured road-car alternative was available. Blender pass 2026-12: wheels split from the body into hub-centred wheel_FL/FR/RL/RR nodes (spin about X); decimated/cleaned to 150k tris; re-exported with meshopt + WebP."
  },
  {
   "id": "honda-civic-type-r-ek9-1997",
@@ -189,7 +189,7 @@
   "author": "Lexyc16",
   "url": "https://sketchfab.com/3d-models/honda-nsx-1990-1cc15628a00a4739a6b6c01128927c8d",
   "licence": "CC-BY-4.0",
-  "changes": "Baked world transforms; oriented Y-up, +Z forward; uniformly scaled to real length 4.405 m; origin at ground level, centred between axles (or body centre if axles unknown). No separate wheel_* pivots (wheel meshes were unnamed or merged). Textures converted to WebP (max 2048) and meshopt-compressed. After scale, width is +7.8% vs spec, height -1.0% (mirrors/spoilers included)."
+  "changes": "Baked world transforms; oriented Y-up, +Z forward; uniformly scaled to real length 4.405 m; origin at ground level, centred between axles (or body centre if axles unknown). No separate wheel_* pivots (wheel meshes were unnamed or merged). Textures converted to WebP (max 2048) and meshopt-compressed. After scale, width is +7.8% vs spec, height -1.0% (mirrors/spoilers included). Blender pass 2026-12: wheels split from the body into hub-centred wheel_FL/FR/RL/RR nodes (spin about X); decimated/cleaned to 100k tris; re-exported with meshopt + WebP."
  },
  {
   "id": "honda-s2000-1999",
@@ -229,7 +229,7 @@
   "author": "DarkyDragon",
   "url": "https://sketchfab.com/3d-models/lotus-elise-bien-583a4b148e3f41b58ec89b812ee790f5",
   "licence": "CC-BY-4.0",
-  "changes": "Baked world transforms; oriented Y-up, +Z forward; uniformly scaled to real length 3.726 m; origin at ground level, centred between axles (or body centre if axles unknown). No separate wheel_* pivots (wheel meshes were unnamed or merged). Textures converted to WebP (max 2048) and meshopt-compressed. After scale, width is +1.1% vs spec, height -4.7% (mirrors/spoilers included). Replaced a badly proportioned single-mesh Elise with Lotus Elise Bien."
+  "changes": "Baked world transforms; oriented Y-up, +Z forward; uniformly scaled to real length 3.726 m; origin at ground level, centred between axles (or body centre if axles unknown). No separate wheel_* pivots (wheel meshes were unnamed or merged). Textures converted to WebP (max 2048) and meshopt-compressed. After scale, width is +1.1% vs spec, height -4.7% (mirrors/spoilers included). Replaced a badly proportioned single-mesh Elise with Lotus Elise Bien. Blender pass 2026-12: wheels split from the body into hub-centred wheel_FL/FR/RL/RR nodes (spin about X); decimated/cleaned to 42k tris; re-exported with meshopt + WebP."
  },
  {
   "id": "mazda-mx5-na-1990",
@@ -237,7 +237,7 @@
   "author": "Furturecode",
   "url": "https://sketchfab.com/3d-models/mazda-miata-mx-5-na-3cf4a84b462c40aea33a3f1a423f714b",
   "licence": "CC-BY-4.0",
-  "changes": "Baked world transforms; oriented Y-up, +Z forward; uniformly scaled to real length 3.970 m; origin at ground level, centred between axles (or body centre if axles unknown). No separate wheel_* pivots (wheel meshes were unnamed or merged). Textures converted to WebP (max 2048) and meshopt-compressed. After scale, width is +10.7% vs spec, height -3.1% (mirrors/spoilers included)."
+  "changes": "Baked world transforms; oriented Y-up, +Z forward; uniformly scaled to real length 3.970 m; origin at ground level, centred between axles (or body centre if axles unknown). No separate wheel_* pivots (wheel meshes were unnamed or merged). Textures converted to WebP (max 2048) and meshopt-compressed. After scale, width is +10.7% vs spec, height -3.1% (mirrors/spoilers included). Blender pass 2026-12: wheels split from the body into hub-centred wheel_FL/FR/RL/RR nodes (spin about X); decimated/cleaned to 51k tris; re-exported with meshopt + WebP."
  },
  {
   "id": "mazda-rx7-fd3s-1998",
@@ -245,7 +245,7 @@
   "author": "Xybrrrr",
   "url": "https://sketchfab.com/3d-models/mazda-rx-7-fd-f6fd5cccfed94883ae8c7fe7cb8a94bf",
   "licence": "CC-BY-4.0",
-  "changes": "Baked world transforms; oriented Y-up, +Z forward; uniformly scaled to real length 4.285 m; origin at ground level, centred between axles (or body centre if axles unknown). No separate wheel_* pivots (wheel meshes were unnamed or merged). Textures converted to WebP (max 2048) and meshopt-compressed. After scale, width is +5.2% vs spec, height +3.0% (mirrors/spoilers included)."
+  "changes": "Baked world transforms; oriented Y-up, +Z forward; uniformly scaled to real length 4.285 m; origin at ground level, centred between axles (or body centre if axles unknown). No separate wheel_* pivots (wheel meshes were unnamed or merged). Textures converted to WebP (max 2048) and meshopt-compressed. After scale, width is +5.2% vs spec, height +3.0% (mirrors/spoilers included). Blender pass 2026-12: wheels split from the body into hub-centred wheel_FL/FR/RL/RR nodes (spin about X); decimated/cleaned to 37k tris; re-exported with meshopt + WebP."
  },
  {
   "id": "mercedes-190e-2.3-16-1988",
@@ -269,7 +269,7 @@
   "author": "WolfGames36",
   "url": "https://sketchfab.com/3d-models/lancer-evo6-a6113d9a557e488b9b8b7036ee2fc697",
   "licence": "CC-BY-4.0",
-  "changes": "Baked world transforms; oriented Y-up, +Z forward; uniformly scaled to real length 4.350 m; origin at ground level, centred between axles (or body centre if axles unknown). No separate wheel_* pivots (wheel meshes were unnamed or merged). Textures converted to WebP (max 2048) and meshopt-compressed. After scale, width is +5.0% vs spec, height -5.3% (mirrors/spoilers included). Used WolfGames36’s improved CC-BY Evo VI (wheels already separated), derived from TAA36598SansD’s original CC-BY model."
+  "changes": "Baked world transforms; oriented Y-up, +Z forward; uniformly scaled to real length 4.350 m; origin at ground level, centred between axles (or body centre if axles unknown). No separate wheel_* pivots (wheel meshes were unnamed or merged). Textures converted to WebP (max 2048) and meshopt-compressed. After scale, width is +5.0% vs spec, height -5.3% (mirrors/spoilers included). Used WolfGames36’s improved CC-BY Evo VI (wheels already separated), derived from TAA36598SansD’s original CC-BY model. Blender pass 2026-12: wheels split from the body into hub-centred wheel_FL/FR/RL/RR nodes (spin about X); decimated/cleaned to 29k tris; re-exported with meshopt + WebP."
  },
  {
   "id": "model3_lr_awd",
@@ -285,7 +285,7 @@
   "author": "Galaxy Car Showroom",
   "url": "https://sketchfab.com/3d-models/2000-nissan-silvia-s15-f2102865ce3a40ecbd176895f4c3a0c2",
   "licence": "CC-BY-4.0",
-  "changes": "Baked world transforms; oriented Y-up, +Z forward; uniformly scaled to real length 4.445 m; origin at ground level, centred between axles (or body centre if axles unknown). No separate wheel_* pivots (wheel meshes were unnamed or merged). Textures converted to WebP (max 2048) and meshopt-compressed. After scale, width is +14.9% vs spec, height -0.2% (mirrors/spoilers included)."
+  "changes": "Baked world transforms; oriented Y-up, +Z forward; uniformly scaled to real length 4.445 m; origin at ground level, centred between axles (or body centre if axles unknown). No separate wheel_* pivots (wheel meshes were unnamed or merged). Textures converted to WebP (max 2048) and meshopt-compressed. After scale, width is +14.9% vs spec, height -0.2% (mirrors/spoilers included). Blender pass 2026-12: wheels split from the body into hub-centred wheel_FL/FR/RL/RR nodes (spin about X); model rotated 180 deg because it faced -Z (now +Z forward); decimated/cleaned to 48k tris; re-exported with meshopt + WebP."
  },
  {
   "id": "nissan-skyline-gtr-r32-1991",
@@ -325,7 +325,7 @@
   "author": "007",
   "url": "https://sketchfab.com/3d-models/1965-ford-mustang-shelby-gt350-c65ba31b892a404890625dffc01a0843",
   "licence": "CC-BY-4.0",
-  "changes": "Baked world transforms; oriented Y-up, +Z forward; uniformly scaled to real length 4.613 m; origin at ground level, centred between axles (or body centre if axles unknown). No separate wheel_* pivots (wheel meshes were unnamed or merged). Textures converted to WebP (max 2048) and meshopt-compressed. After scale, width is +2.3% vs spec, height +5.8% (mirrors/spoilers included). Used the 1965 Shelby GT350 (first-year GT350, same generation as 1966) after the barn-find photogrammetry scan was too wide and squat."
+  "changes": "Baked world transforms; oriented Y-up, +Z forward; uniformly scaled to real length 4.613 m; origin at ground level, centred between axles (or body centre if axles unknown). No separate wheel_* pivots (wheel meshes were unnamed or merged). Textures converted to WebP (max 2048) and meshopt-compressed. After scale, width is +2.3% vs spec, height +5.8% (mirrors/spoilers included). Used the 1965 Shelby GT350 (first-year GT350, same generation as 1966) after the barn-find photogrammetry scan was too wide and squat. Blender pass 2026-12: wheels split from the body into hub-centred wheel_FL/FR/RL/RR nodes (spin about X); decimated/cleaned to 166k tris; re-exported with meshopt + WebP."
  },
  {
   "id": "subaru-impreza-wrx-sti-gc8-1997",
@@ -341,7 +341,7 @@
   "author": "AudreyGroneck",
   "url": "https://sketchfab.com/3d-models/toyota-2000gt-3e6a48df80e242fcb9ff8d07c2ac86fa",
   "licence": "CC-BY-4.0",
-  "changes": "Baked world transforms; oriented Y-up, +Z forward; uniformly scaled to real length 4.175 m; origin at ground level, centred between axles (or body centre if axles unknown). No separate wheel_* pivots (wheel meshes were unnamed or merged). Textures converted to WebP (max 2048) and meshopt-compressed. After scale, width is +4.3% vs spec, height +1.4% (mirrors/spoilers included)."
+  "changes": "Baked world transforms; oriented Y-up, +Z forward; uniformly scaled to real length 4.175 m; origin at ground level, centred between axles (or body centre if axles unknown). No separate wheel_* pivots (wheel meshes were unnamed or merged). Textures converted to WebP (max 2048) and meshopt-compressed. After scale, width is +4.3% vs spec, height +1.4% (mirrors/spoilers included). Blender pass 2026-12: wheels split from the body into hub-centred wheel_FL/FR/RL/RR nodes (spin about X); model rotated 180 deg because it faced -Z (now +Z forward); decimated/cleaned to 59k tris; re-exported with meshopt + WebP."
  },
  {
   "id": "toyota-ae86-trueno-1985",
@@ -357,7 +357,7 @@
   "author": "Maroi Mister Let Me Think Official 3D Studio",
   "url": "https://sketchfab.com/3d-models/2022-toyota-gr86-ffa77c13d09f4e58b69c2964b3941d79",
   "licence": "CC-BY-4.0",
-  "changes": "Baked world transforms; oriented Y-up, +Z forward; uniformly scaled to real length 4.265 m; origin at ground level, centred between axles (or body centre if axles unknown). No separate wheel_* pivots (wheel meshes were unnamed or merged). Textures converted to WebP (max 2048) and meshopt-compressed. After scale, width is +12.4% vs spec, height -1.1% (mirrors/spoilers included)."
+  "changes": "Baked world transforms; oriented Y-up, +Z forward; uniformly scaled to real length 4.265 m; origin at ground level, centred between axles (or body centre if axles unknown). No separate wheel_* pivots (wheel meshes were unnamed or merged). Textures converted to WebP (max 2048) and meshopt-compressed. After scale, width is +12.4% vs spec, height -1.1% (mirrors/spoilers included). Blender pass 2026-12: wheels split from the body into hub-centred wheel_FL/FR/RL/RR nodes (spin about X); decimated/cleaned to 187k tris; re-exported with meshopt + WebP."
  },
  {
   "id": "toyota-mr2-sw20-1990",
@@ -365,7 +365,7 @@
   "author": "ShaheerHashmi",
   "url": "https://sketchfab.com/3d-models/toyota-mr2-sw20-rev-2-1993-275c98e020024378961d0f8f0c735568",
   "licence": "CC-BY-4.0",
-  "changes": "Baked world transforms; oriented Y-up, +Z forward; uniformly scaled to real length 4.170 m; origin at ground level, centred between axles (or body centre if axles unknown). No separate wheel_* pivots (wheel meshes were unnamed or merged). Textures converted to WebP (max 2048) and meshopt-compressed. After scale, width is +14.8% vs spec, height -2.5% (mirrors/spoilers included). High-poly SW20 Rev 2 (≈2.25M tris); other CC-BY SW20s were re-uploads of this mesh or from a ripper account."
+  "changes": "Baked world transforms; oriented Y-up, +Z forward; uniformly scaled to real length 4.170 m; origin at ground level, centred between axles (or body centre if axles unknown). No separate wheel_* pivots (wheel meshes were unnamed or merged). Textures converted to WebP (max 2048) and meshopt-compressed. After scale, width is +14.8% vs spec, height -2.5% (mirrors/spoilers included). High-poly SW20 Rev 2 (≈2.25M tris); other CC-BY SW20s were re-uploads of this mesh or from a ripper account. Blender pass 2026-12: wheels split from the body into hub-centred wheel_FL/FR/RL/RR nodes (spin about X); decimated/cleaned to 180k tris; re-exported with meshopt + WebP."
  },
  {
   "id": "toyota-supra-a80-1997",
@@ -373,7 +373,7 @@
   "author": "karimijannes0",
   "url": "https://sketchfab.com/3d-models/toyota-supra-mk4-f2bc5c7b1ff5471a86e18215c709e4ad",
   "licence": "CC-BY-4.0",
-  "changes": "Baked world transforms; oriented Y-up, +Z forward; uniformly scaled to real length 4.520 m; origin at ground level, centred between axles (or body centre if axles unknown). No separate wheel_* pivots (wheel meshes were unnamed or merged). Textures converted to WebP (max 2048) and meshopt-compressed. After scale, width is +5.4% vs spec, height -1.6% (mirrors/spoilers included)."
+  "changes": "Baked world transforms; oriented Y-up, +Z forward; uniformly scaled to real length 4.520 m; origin at ground level, centred between axles (or body centre if axles unknown). No separate wheel_* pivots (wheel meshes were unnamed or merged). Textures converted to WebP (max 2048) and meshopt-compressed. After scale, width is +5.4% vs spec, height -1.6% (mirrors/spoilers included). Blender pass 2026-12: wheels split from the body into hub-centred wheel_FL/FR/RL/RR nodes (spin about X); model rotated 180 deg because it faced -Z (now +Z forward); decimated/cleaned to 57k tris; re-exported with meshopt + WebP."
  },
  {
   "id": "volvo-240-estate-1985",
@@ -381,6 +381,6 @@
   "author": "Libau Media",
   "url": "https://sketchfab.com/3d-models/volvo-240-styled-sedan-car-downloadable-66697669831b47cea7874fc8c4544e74",
   "licence": "CC-BY-4.0",
-  "changes": "Baked world transforms; oriented Y-up, +Z forward; uniformly scaled to real length 4.522 m; origin at ground level, centred between axles (or body centre if axles unknown). No separate wheel_* pivots (wheel meshes were unnamed or merged). Textures converted to WebP (max 2048) and meshopt-compressed. After scale, width is -4.2% vs spec, height -5.6% (mirrors/spoilers included). Source pack included a 240GL sedan and a Turbo side by side; kept the 240GL sedan (not a 245 estate)."
+  "changes": "Baked world transforms; oriented Y-up, +Z forward; uniformly scaled to real length 4.522 m; origin at ground level, centred between axles (or body centre if axles unknown). No separate wheel_* pivots (wheel meshes were unnamed or merged). Textures converted to WebP (max 2048) and meshopt-compressed. After scale, width is -4.2% vs spec, height -5.6% (mirrors/spoilers included). Source pack included a 240GL sedan and a Turbo side by side; kept the 240GL sedan (not a 245 estate). Blender pass 2026-12: wheels split from the body into hub-centred wheel_FL/FR/RL/RR nodes (spin about X); decimated/cleaned to 27k tris; re-exported with meshopt + WebP."
  }
 ]
