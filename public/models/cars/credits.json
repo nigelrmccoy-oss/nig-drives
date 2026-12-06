@@ -5,7 +5,7 @@
   "author": "Merc_TV",
   "url": "https://sketchfab.com/3d-models/alfa-romeo-156-1997-9dcb64839d394cc9a589c4747f692fd0",
   "licence": "CC-BY-4.0",
-  "changes": "Baked world transforms; oriented Y-up, +Z forward; uniformly scaled to real length 4.430 m; origin at ground level, centred between axles (or body centre if axles unknown). Wheels re-parented under wheel_FL/FR/RL/RR pivots at hub centres where named rims/tyres were present. Textures converted to WebP (max 2048) and meshopt-compressed. After scale, width is +5.7% vs spec, height +11.1% (mirrors/spoilers included)."
+  "changes": "Baked world transforms; oriented Y-up, +Z forward; uniformly scaled to real length 4.430 m; origin at ground level, centred between axles (or body centre if axles unknown). Wheels re-parented under wheel_FL/FR/RL/RR pivots at hub centres where named rims/tyres were present. Textures converted to WebP (max 2048) and meshopt-compressed. After scale, width is +5.7% vs spec, height +11.1% (mirrors/spoilers included). Blender pass 2026-12: wheels split from the body into hub-centred wheel_FL/FR/RL/RR nodes (spin about X); decimated/cleaned to 39k tris; re-exported with meshopt + WebP. Roof antenna removed (height 1.572 -> 1.382 m vs 1.415 spec); leftover wheel_* sub-nodes merged."
  },
  {
   "id": "audi-quattro-1984",
@@ -29,7 +29,7 @@
   "author": "WolfGames36",
   "url": "https://sketchfab.com/3d-models/bmw-m3-e30-6577f0f4d82e423c95c9a0f6e57f67e9",
   "licence": "CC-BY-4.0",
-  "changes": "Baked world transforms; oriented Y-up, +Z forward; uniformly scaled to real length 4.345 m; origin at ground level, centred between axles (or body centre if axles unknown). Wheels re-parented under wheel_FL/FR/RL/RR pivots at hub centres where named rims/tyres were present. Textures converted to WebP (max 2048) and meshopt-compressed. After scale, width is +8.9% vs spec, height +13.9% (mirrors/spoilers included)."
+  "changes": "Baked world transforms; oriented Y-up, +Z forward; uniformly scaled to real length 4.345 m; origin at ground level, centred between axles (or body centre if axles unknown). Wheels re-parented under wheel_FL/FR/RL/RR pivots at hub centres where named rims/tyres were present. Textures converted to WebP (max 2048) and meshopt-compressed. After scale, width is +8.9% vs spec, height +13.9% (mirrors/spoilers included). Blender pass 2026-12: wheels split from the body into hub-centred wheel_FL/FR/RL/RR nodes (spin about X); decimated/cleaned to 29k tris; re-exported with meshopt + WebP. Aerial removed (height 1.560 -> 1.405 m vs 1.37 spec)."
  },
  {
   "id": "bmw-m3-e46-2001",
@@ -173,7 +173,7 @@
   "author": "hpgod_3dhub14",
   "url": "https://sketchfab.com/3d-models/honda-civic-type-r-ek9-c4fb100c075b422ca3f12a43e61a7230",
   "licence": "CC-BY-4.0",
-  "changes": "Baked world transforms; oriented Y-up, +Z forward; uniformly scaled to real length 4.185 m; origin at ground level, centred between axles (or body centre if axles unknown). Wheels re-parented under wheel_FL/FR/RL/RR pivots at hub centres where named rims/tyres were present. Textures converted to WebP (max 2048) and meshopt-compressed. After scale, width is +6.4% vs spec, height -3.4% (mirrors/spoilers included)."
+  "changes": "Baked world transforms; oriented Y-up, +Z forward; uniformly scaled to real length 4.185 m; origin at ground level, centred between axles (or body centre if axles unknown). Wheels re-parented under wheel_FL/FR/RL/RR pivots at hub centres where named rims/tyres were present. Textures converted to WebP (max 2048) and meshopt-compressed. After scale, width is +6.4% vs spec, height -3.4% (mirrors/spoilers included). Blender pass 2026-12: wheels split from the body into hub-centred wheel_FL/FR/RL/RR nodes (spin about X); decimated/cleaned to 31k tris; re-exported with meshopt + WebP."
  },
  {
   "id": "honda-civic-type-r-fk8-2017",
@@ -213,7 +213,7 @@
   "author": "TARANTULA",
   "url": "https://sketchfab.com/3d-models/free-lancia-delta-hf-integrale-evo-2-85614131e0dc4613a948472aaa935fc7",
   "licence": "CC-BY-4.0",
-  "changes": "Baked world transforms; oriented Y-up, +Z forward; uniformly scaled to real length 3.900 m; origin at ground level, centred between axles (or body centre if axles unknown). Wheels re-parented under wheel_FL/FR/RL/RR pivots at hub centres where named rims/tyres were present. Textures converted to WebP (max 2048) and meshopt-compressed. After scale, width is -4.0% vs spec, height +25.4% (mirrors/spoilers included). Height is 25% over spec because a combined “Detail” mesh extends above the roofline (likely rally spoiler/antenna). Removed a clearcoat normal map that failed glTF validation (no tangent space)."
+  "changes": "Baked world transforms; oriented Y-up, +Z forward; uniformly scaled to real length 3.900 m; origin at ground level, centred between axles (or body centre if axles unknown). Wheels re-parented under wheel_FL/FR/RL/RR pivots at hub centres where named rims/tyres were present. Textures converted to WebP (max 2048) and meshopt-compressed. After scale, width is -4.0% vs spec, height +25.4% (mirrors/spoilers included). Height is 25% over spec because a combined “Detail” mesh extends above the roofline (likely rally spoiler/antenna). Removed a clearcoat normal map that failed glTF validation (no tangent space). Blender pass 2026-12: wheels split from the body into hub-centred wheel_FL/FR/RL/RR nodes (spin about X); decimated/cleaned to 148k tris; re-exported with meshopt + WebP. Roof antenna/detail spike removed (height 1.711 -> 1.394 m vs 1.364 spec, was +25%)."
  },
  {
   "id": "lancia-stratos-hf-1974",
@@ -349,7 +349,7 @@
   "author": "IvOfficial",
   "url": "https://poly.pizza/m/ZEFWmOPSgh",
   "licence": "CC-BY 3.0",
-  "changes": "Baked transforms; uniformly scaled x0.226 to real length 4.205 m; origin moved to ground level, centred between axles; wheels re-parented under wheel_FL/FR/RL/RR pivots at hub centres; textures resized to <=1024 and converted to WebP; meshopt compressed. Low-poly style. Glass is baked into the single 'Body' texture atlas (no separate glass material). Width incl. mirrors is 1.83 m vs 1.625 m spec (+13%, mirrors)."
+  "changes": "Baked transforms; uniformly scaled x0.226 to real length 4.205 m; origin moved to ground level, centred between axles; wheels re-parented under wheel_FL/FR/RL/RR pivots at hub centres; textures resized to <=1024 and converted to WebP; meshopt compressed. Low-poly style. Glass is baked into the single 'Body' texture atlas (no separate glass material). Width incl. mirrors is 1.83 m vs 1.625 m spec (+13%, mirrors). Blender pass 2026-12: wheels split from the body into hub-centred wheel_FL/FR/RL/RR nodes (spin about X); decimated/cleaned to 11k tris; re-exported with meshopt + WebP."
  },
  {
   "id": "toyota-gr86-2022",
