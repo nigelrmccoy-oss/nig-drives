@@ -5,6 +5,8 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { SMAAPass } from 'three/addons/postprocessing/SMAAPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 
+// import { SSAOEffect } from 'three/examples/jsm/postprocessing/SSAOEffect.js'; // Removed import
+
 /**
  * Light bloom (headlights / windows) + SMAA. Tone mapping lives on the renderer
  * and is applied by OutputPass so we don't double-map.
@@ -12,6 +14,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 export class PostFX {
   readonly composer: EffectComposer;
   private bloom: UnrealBloomPass;
+  // private ssao: SSAOEffect; // Removed private variable
 
   constructor(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera) {
     this.composer = new EffectComposer(renderer);
@@ -22,6 +25,7 @@ export class PostFX {
     renderer.getSize(size);
     this.bloom = new UnrealBloomPass(size, 0.18, 0.32, 0.86);
     this.composer.addPass(this.bloom);
+    // this.ssao = new SSAOEffect(scene, camera, renderer.getPixelRatio(), 512); // Removed instantiation
     this.composer.addPass(new SMAAPass());
     this.composer.addPass(new OutputPass());
   }
@@ -37,6 +41,10 @@ export class PostFX {
   setBloomEnabled(on: boolean): void {
     this.bloom.enabled = on;
   }
+
+  // setSSAOEnabled(on: boolean): void {
+  //   this.ssao.enabled = on;
+  // }
 
   setSize(width: number, height: number, pixelRatio: number): void {
     this.composer.setPixelRatio(pixelRatio);
