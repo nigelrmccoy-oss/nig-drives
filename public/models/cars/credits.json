@@ -112,6 +112,38 @@
   "changes": "Baked world transforms; oriented Y-up, +Z forward; uniformly scaled to real length 5.351 m; origin at ground level, centred between axles (or body centre if axles unknown). Wheels re-parented under wheel_FL/FR/RL/RR pivots at hub centres where named rims/tyres were present. Textures converted to WebP (max 2048) and meshopt-compressed. After scale, width is +14.7% vs spec, height +13.4% (mirrors/spoilers included). Off-road styled T6 Ranger."
  },
  {
+  "id": "golf_18carb",
+  "title": "VW Golf Mk4 hatchback (1.8 carb)",
+  "author": "nig-drives (Grok Bot for Nigel McCoy)",
+  "url": "https://github.com/nigelrmccoy-oss/nig-drives",
+  "licence": "CC0-1.0",
+  "changes": "Original model authored procedurally in Blender 5.3 (script: nig-drives-logs/golf/work/golf_mk4.py), not derived from any third-party asset. Golf Mk4 (1J) 5-door hatchback built to public dimensions: length 4.148 m, width 1.735 m, height 1.440 m, wheelbase 2.512 m (https://en.wikipedia.org/wiki/Volkswagen_Golf_Mk4); track 1.513/1.494 m and 195/65 R15 tyres as in the game's golf_19tdi spec. Y-up, +Z forward, metres, origin on the ground; wheel_FL/FR/RL/RR at hub centres; meshopt-compressed with gltf-transform. Same body shared by all four Golf engine ids."
+ },
+ {
+  "id": "golf_19tdi",
+  "title": "VW Golf Mk4 hatchback (1.9 TDI)",
+  "author": "nig-drives (Grok Bot for Nigel McCoy)",
+  "url": "https://github.com/nigelrmccoy-oss/nig-drives",
+  "licence": "CC0-1.0",
+  "changes": "Original model authored procedurally in Blender 5.3 (script: nig-drives-logs/golf/work/golf_mk4.py), not derived from any third-party asset. Golf Mk4 (1J) 5-door hatchback built to public dimensions: length 4.148 m, width 1.735 m, height 1.440 m, wheelbase 2.512 m (https://en.wikipedia.org/wiki/Volkswagen_Golf_Mk4); track 1.513/1.494 m and 195/65 R15 tyres as in the game's golf_19tdi spec. Y-up, +Z forward, metres, origin on the ground; wheel_FL/FR/RL/RR at hub centres; meshopt-compressed with gltf-transform. Same body shared by all four Golf engine ids."
+ },
+ {
+  "id": "golf_20aba",
+  "title": "VW Golf Mk4 hatchback (2.0 ABA)",
+  "author": "nig-drives (Grok Bot for Nigel McCoy)",
+  "url": "https://github.com/nigelrmccoy-oss/nig-drives",
+  "licence": "CC0-1.0",
+  "changes": "Original model authored procedurally in Blender 5.3 (script: nig-drives-logs/golf/work/golf_mk4.py), not derived from any third-party asset. Golf Mk4 (1J) 5-door hatchback built to public dimensions: length 4.148 m, width 1.735 m, height 1.440 m, wheelbase 2.512 m (https://en.wikipedia.org/wiki/Volkswagen_Golf_Mk4); track 1.513/1.494 m and 195/65 R15 tyres as in the game's golf_19tdi spec. Y-up, +Z forward, metres, origin on the ground; wheel_FL/FR/RL/RR at hub centres; meshopt-compressed with gltf-transform. Same body shared by all four Golf engine ids."
+ },
+ {
+  "id": "golf_28vr6",
+  "title": "VW Golf Mk4 hatchback (2.8 VR6)",
+  "author": "nig-drives (Grok Bot for Nigel McCoy)",
+  "url": "https://github.com/nigelrmccoy-oss/nig-drives",
+  "licence": "CC0-1.0",
+  "changes": "Original model authored procedurally in Blender 5.3 (script: nig-drives-logs/golf/work/golf_mk4.py), not derived from any third-party asset. Golf Mk4 (1J) 5-door hatchback built to public dimensions: length 4.148 m, width 1.735 m, height 1.440 m, wheelbase 2.512 m (https://en.wikipedia.org/wiki/Volkswagen_Golf_Mk4); track 1.513/1.494 m and 195/65 R15 tyres as in the game's golf_19tdi spec. Y-up, +Z forward, metres, origin on the ground; wheel_FL/FR/RL/RR at hub centres; meshopt-compressed with gltf-transform. Same body shared by all four Golf engine ids."
+ },
+ {
   "id": "honda-beat-1991",
   "title": "1991 Honda Beat (PP1)",
   "author": "DisneyCars",
