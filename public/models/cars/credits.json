@@ -21,7 +21,7 @@
   "author": "シRuletăシ",
   "url": "https://sketchfab.com/3d-models/audi-rs2-avant-e93b8ea572fd444bb93b8651a76cc9c3",
   "licence": "CC-BY-4.0",
-  "changes": "Baked world transforms; oriented Y-up, +Z forward; uniformly scaled to real length 4.510 m; origin at ground level, centred between axles (or body centre if axles unknown). No separate wheel_* pivots (wheel meshes were unnamed or merged). Textures converted to WebP (max 2048) and meshopt-compressed. After scale, width is +12.0% vs spec, height +17.7% (mirrors/spoilers included)."
+  "changes": "Baked world transforms; oriented Y-up, +Z forward; uniformly scaled to real length 4.510 m; origin at ground level, centred between axles (or body centre if axles unknown). No separate wheel_* pivots (wheel meshes were unnamed or merged). Textures converted to WebP (max 2048) and meshopt-compressed. After scale, width is +12.0% vs spec, height +17.7% (mirrors/spoilers included). Blender pass 2026-12: wheels split from the body into hub-centred wheel_FL/FR/RL/RR nodes (spin about X); decimated/cleaned to 150k tris; re-exported with meshopt + WebP."
  },
  {
   "id": "bmw-m3-e30-1988",
@@ -181,7 +181,7 @@
   "author": "joshuaorellana200",
   "url": "https://sketchfab.com/3d-models/2020-honda-civic-type-r-fk8-30ed7f6e118b4be9903af095a8817e74",
   "licence": "CC-BY-4.0",
-  "changes": "Baked world transforms; oriented Y-up, +Z forward; uniformly scaled to real length 4.560 m; origin at ground level, centred between axles (or body centre if axles unknown). No separate wheel_* pivots (wheel meshes were unnamed or merged). Textures converted to WebP (max 2048) and meshopt-compressed. After scale, width is +11.9% vs spec, height +0.6% (mirrors/spoilers included)."
+  "changes": "Baked world transforms; oriented Y-up, +Z forward; uniformly scaled to real length 4.560 m; origin at ground level, centred between axles (or body centre if axles unknown). No separate wheel_* pivots (wheel meshes were unnamed or merged). Textures converted to WebP (max 2048) and meshopt-compressed. After scale, width is +11.9% vs spec, height +0.6% (mirrors/spoilers included). Blender pass 2026-12: wheels split from the body into hub-centred wheel_FL/FR/RL/RR nodes (spin about X); decimated/cleaned to 152k tris; re-exported with meshopt + WebP."
  },
  {
   "id": "honda-nsx-1991",
@@ -221,7 +221,7 @@
   "author": "Jorma Rysky",
   "url": "https://sketchfab.com/3d-models/lancia-stratos-ef6b13d03de341269217d720db93ab0e",
   "licence": "CC-BY-4.0",
-  "changes": "Baked world transforms; oriented Y-up, +Z forward; uniformly scaled to real length 3.710 m; origin at ground level, centred between axles (or body centre if axles unknown). No separate wheel_* pivots (wheel meshes were unnamed or merged). Textures converted to WebP (max 2048) and meshopt-compressed. After scale, width is +0.4% vs spec, height -0.4% (mirrors/spoilers included)."
+  "changes": "Baked world transforms; oriented Y-up, +Z forward; uniformly scaled to real length 3.710 m; origin at ground level, centred between axles (or body centre if axles unknown). No separate wheel_* pivots (wheel meshes were unnamed or merged). Textures converted to WebP (max 2048) and meshopt-compressed. After scale, width is +0.4% vs spec, height -0.4% (mirrors/spoilers included). Blender pass 2026-12: wheels split from the body into hub-centred wheel_FL/FR/RL/RR nodes (spin about X); decimated/cleaned to 25k tris; re-exported with meshopt + WebP."
  },
  {
   "id": "lotus-elise-s1-1996",
