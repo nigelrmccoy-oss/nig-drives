@@ -40,6 +40,22 @@
   "changes": "Baked world transforms; oriented Y-up, +Z forward; uniformly scaled to real length 4.492 m; origin at ground level, centred between axles (or body centre if axles unknown). No separate wheel_* pivots (wheel meshes were unnamed or merged). Textures converted to WebP (max 2048) and meshopt-compressed. After scale, width is +6.5% vs spec, height +1.6% (mirrors/spoilers included). NightRyder custom livery on an E46 M3 body."
  },
  {
+  "id": "bus_diesel",
+  "title": "New Flyer Xcelsior XD40 transit bus (diesel)",
+  "author": "nig-drives (Grok Bot for Nigel McCoy)",
+  "url": "https://github.com/nigelrmccoy-oss/nig-drives",
+  "licence": "CC0-1.0",
+  "changes": "Built to New Flyer Xcelsior 40-ft public data: width 2.59 m, wheelbase 7.21 m, tyres 305/70R22.5, roof height 3.2 m over A/C (diesel) / 3.38 m over roof enclosures (hybrid) (https://www.newflyer.com/site-content/uploads/2023/04/NF-Xcelsior-Brochure.pdf, https://en.wikipedia.org/wiki/New_Flyer_Xcelsior). Original model authored procedurally in Blender 5.3 (script in nig-drives-logs/golf/work), not derived from any third-party asset. Y-up, +Z forward, metres, origin on the ground; wheel_FL/FR/RL/RR at hub centres; meshopt-compressed with gltf-transform."
+ },
+ {
+  "id": "bus_hybrid",
+  "title": "New Flyer Xcelsior XDE40 transit bus (hybrid)",
+  "author": "nig-drives (Grok Bot for Nigel McCoy)",
+  "url": "https://github.com/nigelrmccoy-oss/nig-drives",
+  "licence": "CC0-1.0",
+  "changes": "Built to New Flyer Xcelsior 40-ft public data: width 2.59 m, wheelbase 7.21 m, tyres 305/70R22.5, roof height 3.2 m over A/C (diesel) / 3.38 m over roof enclosures (hybrid) (https://www.newflyer.com/site-content/uploads/2023/04/NF-Xcelsior-Brochure.pdf, https://en.wikipedia.org/wiki/New_Flyer_Xcelsior). Original model authored procedurally in Blender 5.3 (script in nig-drives-logs/golf/work), not derived from any third-party asset. Y-up, +Z forward, metres, origin on the ground; wheel_FL/FR/RL/RR at hub centres; meshopt-compressed with gltf-transform."
+ },
+ {
   "id": "chevrolet-chevelle-ss-454-1970",
   "title": "1970 Chevrolet Chevelle SS 454",
   "author": "Car design",
@@ -254,6 +270,14 @@
   "url": "https://sketchfab.com/3d-models/lancer-evo6-a6113d9a557e488b9b8b7036ee2fc697",
   "licence": "CC-BY-4.0",
   "changes": "Baked world transforms; oriented Y-up, +Z forward; uniformly scaled to real length 4.350 m; origin at ground level, centred between axles (or body centre if axles unknown). No separate wheel_* pivots (wheel meshes were unnamed or merged). Textures converted to WebP (max 2048) and meshopt-compressed. After scale, width is +5.0% vs spec, height -5.3% (mirrors/spoilers included). Used WolfGames36’s improved CC-BY Evo VI (wheels already separated), derived from TAA36598SansD’s original CC-BY model."
+ },
+ {
+  "id": "model3_lr_awd",
+  "title": "Tesla Model 3 Long Range AWD (2021)",
+  "author": "nig-drives (Grok Bot for Nigel McCoy)",
+  "url": "https://github.com/nigelrmccoy-oss/nig-drives",
+  "licence": "CC0-1.0",
+  "changes": "Built to public dimensions: length 4.694 m, width 1.849 m, height 1.443 m, wheelbase 2.875 m, track 1.58 m, 235/45 R18 aero wheels (https://en.wikipedia.org/wiki/Tesla_Model_3). Original model authored procedurally in Blender 5.3 (script in nig-drives-logs/golf/work), not derived from any third-party asset. Y-up, +Z forward, metres, origin on the ground; wheel_FL/FR/RL/RR at hub centres; meshopt-compressed with gltf-transform."
  },
  {
   "id": "nissan-silvia-s15-1999",
