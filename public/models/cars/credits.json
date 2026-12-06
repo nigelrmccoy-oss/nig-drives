@@ -125,7 +125,7 @@
   "author": "CursedCrown",
   "url": "https://sketchfab.com/3d-models/ford-ranger-offroad-7c94a52bf2f14060bd054f51f7b06d19",
   "licence": "CC-BY-4.0",
-  "changes": "Baked world transforms; oriented Y-up, +Z forward; uniformly scaled to real length 5.351 m; origin at ground level, centred between axles (or body centre if axles unknown). Wheels re-parented under wheel_FL/FR/RL/RR pivots at hub centres where named rims/tyres were present. Textures converted to WebP (max 2048) and meshopt-compressed. After scale, width is +14.7% vs spec, height +13.4% (mirrors/spoilers included). Off-road styled T6 Ranger."
+  "changes": "Baked world transforms; oriented Y-up, +Z forward; uniformly scaled to real length 5.351 m; origin at ground level, centred between axles (or body centre if axles unknown). Wheels re-parented under wheel_FL/FR/RL/RR pivots at hub centres where named rims/tyres were present. Textures converted to WebP (max 2048) and meshopt-compressed. After scale, width is +14.7% vs spec, height +13.4% (mirrors/spoilers included). Off-road styled T6 Ranger. Blender pass 2026-12: wheels split from the body into hub-centred wheel_FL/FR/RL/RR nodes (spin about X); model rotated 180 deg because it faced -Z (now +Z forward); decimated/cleaned to 62k tris; re-exported with meshopt + WebP. Thousands of leftover loose wheel sub-meshes merged into the body (node count 4755 -> 6)."
  },
  {
   "id": "golf_18carb",
@@ -333,7 +333,7 @@
   "author": "Gachalance",
   "url": "https://sketchfab.com/3d-models/bunta-fujiwara-subaru-impreza-wrx-gc8-v-8bfd399f9a724d23aa7cbc401fd68b9f",
   "licence": "CC-BY-4.0",
-  "changes": "Baked world transforms; oriented Y-up, +Z forward; uniformly scaled to real length 4.340 m; origin at ground level, centred between axles (or body centre if axles unknown). No separate wheel_* pivots (wheel meshes were unnamed or merged). Textures converted to WebP (max 2048) and meshopt-compressed. After scale, width is +19.7% vs spec, height -2.8% (mirrors/spoilers included). Model is a GC8 WRX with an Initial D / Bunta Fujiwara livery, not a factory STI Version VI paint."
+  "changes": "Baked world transforms; oriented Y-up, +Z forward; uniformly scaled to real length 4.340 m; origin at ground level, centred between axles (or body centre if axles unknown). No separate wheel_* pivots (wheel meshes were unnamed or merged). Textures converted to WebP (max 2048) and meshopt-compressed. After scale, width is +19.7% vs spec, height -2.8% (mirrors/spoilers included). Model is a GC8 WRX with an Initial D / Bunta Fujiwara livery, not a factory STI Version VI paint. Blender pass 2026-12: wheels split from the body into hub-centred wheel_FL/FR/RL/RR nodes (spin about X); model rotated 180 deg because it faced -Z (now +Z forward); decimated/cleaned to 53k tris; re-exported with meshopt + WebP. Source model had broken/missing wheels on one axle: the intact wheel was mirrored/copied to the other three corners (wheelbase 2.52 m) and the broken wheel remnants removed from the body."
  },
  {
   "id": "toyota-2000gt-1967",
