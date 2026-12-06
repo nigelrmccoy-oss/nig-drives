@@ -63,6 +63,10 @@ export class HUD {
   private navEl: HTMLElement;
   private guideEl: HTMLElement;
   private hintsEl: HTMLElement;
+  private routeBox: HTMLElement;
+  private routeDest: HTMLElement;
+  private routeNext: HTMLElement;
+  private routeDist: HTMLElement;
 
   constructor(parent: HTMLElement) {
     this.root = document.createElement('div');
@@ -115,6 +119,11 @@ export class HUD {
           <div class="speedo-nav" id="hud-nav" style="font-size:12px;opacity:.85;white-space:nowrap"></div>
           <div class="speedo-guide" id="hud-guide" style="font-size:12px;max-width:260px;white-space:normal" hidden></div>
           <div class="speedo-hints" id="hud-hints" style="font-size:11px;opacity:.8"></div>
+          <div class="speedo-route" id="hud-route" hidden>
+            <div class="route-dest" id="route-dest"></div>
+            <div class="route-next" id="route-next"></div>
+            <div class="route-dist" id="route-dist"></div>
+          </div>
         </div>
       </div>
       <div class="hud-bottom">
@@ -162,6 +171,10 @@ export class HUD {
     this.navEl = this.root.querySelector('#hud-nav')!;
     this.guideEl = this.root.querySelector('#hud-guide')!;
     this.hintsEl = this.root.querySelector('#hud-hints')!;
+    this.routeBox = this.root.querySelector('#hud-route')!;
+    this.routeDest = this.root.querySelector('#route-dest')!;
+    this.routeNext = this.root.querySelector('#route-next')!;
+    this.routeDist = this.root.querySelector('#route-dist')!;
     this.assistPanel = this.root.querySelector('#hud-assist-panel')!;
     this.assistBtn = this.root.querySelector('#hud-assists')!;
     this.lights = {
@@ -317,6 +330,20 @@ export class HUD {
 
   clearGuidance(): void {
     this.guideEl.hidden = true;
+  }
+
+  /** Show route information in the box under the speedometer. */
+  setRouteInfo(dest: string, remainingM: number, nextText: string, distToNextM: number): void {
+    const fmt = (m: number) => m < 1000 ? `${m} m` : `${(m / 1000).toFixed(1)} km`;
+    this.routeDest.textContent = `To: ${dest}`;
+    this.routeNext.textContent = nextText ? `Next: ${nextText}` : '';
+    this.routeDist.textContent = `Remaining: ${fmt(remainingM)} · Next in ${fmt(distToNextM)}`;
+    this.routeBox.hidden = false;
+  }
+
+  /** Hide the route box when there's no active route. */
+  clearRouteInfo(): void {
+    this.routeBox.hidden = true;
   }
 
   setSideHints(left: string, right: string): void {
