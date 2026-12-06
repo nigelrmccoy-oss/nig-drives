@@ -21,7 +21,7 @@
   "author": "シRuletăシ",
   "url": "https://sketchfab.com/3d-models/audi-rs2-avant-e93b8ea572fd444bb93b8651a76cc9c3",
   "licence": "CC-BY-4.0",
-  "changes": "Baked world transforms; oriented Y-up, +Z forward; uniformly scaled to real length 4.510 m; origin at ground level, centred between axles (or body centre if axles unknown). No separate wheel_* pivots (wheel meshes were unnamed or merged). Textures converted to WebP (max 2048) and meshopt-compressed. After scale, width is +12.0% vs spec, height +17.7% (mirrors/spoilers included). Blender pass 2026-12: wheels split from the body into hub-centred wheel_FL/FR/RL/RR nodes (spin about X); decimated/cleaned to 150k tris; re-exported with meshopt + WebP."
+  "changes": "Baked world transforms; oriented Y-up, +Z forward; uniformly scaled to real length 4.510 m; origin at ground level, centred between axles (or body centre if axles unknown). No separate wheel_* pivots (wheel meshes were unnamed or merged). Textures converted to WebP (max 2048) and meshopt-compressed. After scale, width is +12.0% vs spec, height +17.7% (mirrors/spoilers included). Blender pass 2026-12: wheels split from the body into hub-centred wheel_FL/FR/RL/RR nodes (spin about X); decimated/cleaned to 149k tris; re-exported with meshopt + WebP. Roof antenna/aerial spike removed (height 1.631 -> 1.420 m, matching the real RS2 Avant)."
  },
  {
   "id": "bmw-m3-e30-1988",
@@ -333,7 +333,7 @@
   "author": "Gachalance",
   "url": "https://sketchfab.com/3d-models/bunta-fujiwara-subaru-impreza-wrx-gc8-v-8bfd399f9a724d23aa7cbc401fd68b9f",
   "licence": "CC-BY-4.0",
-  "changes": "Baked world transforms; oriented Y-up, +Z forward; uniformly scaled to real length 4.340 m; origin at ground level, centred between axles (or body centre if axles unknown). No separate wheel_* pivots (wheel meshes were unnamed or merged). Textures converted to WebP (max 2048) and meshopt-compressed. After scale, width is +19.7% vs spec, height -2.8% (mirrors/spoilers included). Model is a GC8 WRX with an Initial D / Bunta Fujiwara livery, not a factory STI Version VI paint. Blender pass 2026-12: wheels split from the body into hub-centred wheel_FL/FR/RL/RR nodes (spin about X); model rotated 180 deg because it faced -Z (now +Z forward); decimated/cleaned to 53k tris; re-exported with meshopt + WebP. Source model had broken/missing wheels on one axle: the intact wheel was mirrored/copied to the other three corners (wheelbase 2.52 m) and the broken wheel remnants removed from the body."
+  "changes": "Baked world transforms; oriented Y-up, +Z forward; uniformly scaled to real length 4.340 m; origin at ground level, centred between axles (or body centre if axles unknown). No separate wheel_* pivots (wheel meshes were unnamed or merged). Textures converted to WebP (max 2048) and meshopt-compressed. After scale, width is +19.7% vs spec, height -2.8% (mirrors/spoilers included). Model is a GC8 WRX with an Initial D / Bunta Fujiwara livery, not a factory STI Version VI paint. Blender pass 2026-12: wheels split from the body into hub-centred wheel_FL/FR/RL/RR nodes (spin about X); model rotated 180 deg because it faced -Z (now +Z forward); decimated/cleaned to 54k tris; re-exported with meshopt + WebP. Tightened the remnant cut so only faces below mid-wheel are removed, which closed the notch above the rear arch. The three copied wheels are mirrored and placed on the GC8 STI axles (wheelbase 2.520 m, front track 1.470 m, rear 1.460 m)."
  },
  {
   "id": "toyota-2000gt-1967",
