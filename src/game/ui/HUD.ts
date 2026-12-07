@@ -53,6 +53,7 @@ export class HUD {
   private onWeatherClick?: () => void;
   private onTimeClick?: () => void;
   private onAssistsChange?: (a: AssistPrefs) => void;
+  public onOpenPanel: (() => void) | null = null;
   private assistSwitches: AssistPrefs = { abs: true, tcs: true, stability: true };
   private assistPanel: HTMLElement;
   private assistBtn: HTMLElement;
@@ -67,6 +68,8 @@ export class HUD {
   private routeDest: HTMLElement;
   private routeNext: HTMLElement;
   private routeDist: HTMLElement;
+  private driveBtn: HTMLElement;
+  private apChip: HTMLElement;
 
   constructor(parent: HTMLElement) {
     this.root = document.createElement('div');
@@ -98,6 +101,10 @@ export class HUD {
             ${ASSIST_KEYS.map((k) => `<button type="button" class="hud-btn assist-toggle" data-assist-toggle="${k}">${ASSIST_LABELS[k].name}: On</button>`).join('')}
           </div>
         </div>
+      </div>
+      <div class="hud-top-right">
+        <button type="button" class="hud-btn" id="hud-drive">Drive / Nav (Tab)</button>
+        <div class="ap-chip" id="hud-ap">AUTOPILOT OFF (O)</div>
       </div>
       <div class="speedo-cluster">
         <div class="telemetry" id="hud-telemetry">
@@ -142,6 +149,7 @@ export class HUD {
     `;
     parent.appendChild(this.root);
     this.refreshControlHints();
+    this.setAutopilot(false, 'standard');
     this.speedEl = this.root.querySelector('#hud-speed')!;
     this.gearEl = this.root.querySelector('#hud-gear')!;
     this.vehicleEl = this.root.querySelector('#hud-vehicle')!;
@@ -176,6 +184,8 @@ export class HUD {
     this.routeNext = this.root.querySelector('#route-next')!;
     this.routeDist = this.root.querySelector('#route-dist')!;
     this.assistPanel = this.root.querySelector('#hud-assist-panel')!;
+    this.driveBtn = this.root.querySelector('#hud-drive')!;
+    this.apChip = this.root.querySelector('#hud-ap')!;
     this.assistBtn = this.root.querySelector('#hud-assists')!;
     this.lights = {
       abs: this.root.querySelector('[data-light="abs"]')!,
@@ -186,6 +196,7 @@ export class HUD {
     this.weatherEl.addEventListener('click', () => this.onWeatherClick?.());
     this.timeEl.addEventListener('click', () => this.onTimeClick?.());
     this.assistBtn.addEventListener('click', () => this.toggleAssistPanel());
+    this.driveBtn.addEventListener('click', () => this.onOpenPanel?.());
     this.root.querySelectorAll<HTMLElement>('[data-assist-toggle]').forEach((btn) => {
       btn.addEventListener('click', () => {
         const k = btn.dataset.assistToggle as keyof AssistPrefs;
@@ -217,6 +228,15 @@ export class HUD {
   /** v1.4.0: called when the driver flips an assist in the HUD panel. */
   setAssistHandler(cb: (a: AssistPrefs) => void): void {
     this.onAssistsChange = cb;
+  }
+
+  /** Set the autopilot chip state. */
+  setAutopilot(on: boolean, profile: string): void {
+    if (on) {
+      this.apChip.textContent = `AUTOPILOT ON · ${profile}`;
+    } else {
+      this.apChip.textContent = 'AUTOPILOT OFF (O)';
+    }
   }
 
   toggleAssistPanel(): void {
