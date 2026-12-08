@@ -31,7 +31,7 @@ import { loadSettings, saveSettings } from '../save/settings';
 import type { CompoundId } from '../save/types';
 import { carBuildFromGarage, type CarBuild } from '../tuning/CarBuild';
 import { COMPOUND_ORDER, COMPOUNDS } from '../tuning/compounds';
-import { geocode, hasTomTomKey } from '../nav/tomtom';
+import { geocode as overpassGeocode, nominatimSearch } from '../nav/overpassSearch';
 
 export interface StartSelection {
   vehicle: VehicleId;
@@ -286,6 +286,9 @@ export class StartMenu {
           Elevation: AWS Open Data Terrarium DEM. Not affiliated with Google — no Google Maps/Earth road data.
           Vehicles: CC 3D models where available, generated bodies otherwise; not affiliated with the makers named in the pack, Volkswagen, Tesla, New Flyer, or Grand River Transit. <button type="button" id="credits-link" style="background:none;border:0;padding:0;margin:0;color:inherit;font:inherit;font-size:0.8em;opacity:0.5;text-decoration:underline;cursor:pointer">Credits</button>
         </p>
+        <p class="attribution" id="nominatim-attribution" hidden>
+          Address search also uses Nominatim (OSMF policy: not for autocomplete).
+        </p>
       </div>
     `;
 
@@ -418,7 +421,7 @@ export class StartMenu {
     });
 
     const destInput = this.root.querySelector('#dest-input') as HTMLInputElement;
-    const suggestList = this.root.querySelector('#dest-suggest') as HTMLDivElement;
+    const suggestList = this.root.querySelector('#dest-suggest') as HTMLDivElement | null;
     let debounceTimer: number | null = null;
     let blurTimer: number | null = null;
 
@@ -426,8 +429,8 @@ export class StartMenu {
       if (debounceTimer) window.clearTimeout(debounceTimer);
       debounceTimer = window.setTimeout(async () => {
         const text = destInput.value.trim();
-        if (text.length < 3) {
-          suggestList.hidden = true;
+        if (text.length < 3 || !suggestList) {
+          if (suggestList) suggestList.hidden = true;
           return;
         }
 
@@ -435,19 +438,9 @@ export class StartMenu {
         const near = city ? { lat: city.lat, lon: city.lon } : undefined;
 
         try {
-          const hits = await geocode(text, near);
+          if (!suggestList) return;
+          const hits = await overpassGeocode(text, near);
           suggestList.innerHTML = '';
-          if (!hasTomTomKey()) {
-            const item = document.createElement('button');
-            item.type = 'button';
-            item.className = 'suggest-item';
-            item.disabled = true;
-            item.textContent = 'Search unavailable';
-            suggestList.appendChild(item);
-            suggestList.hidden = false;
-            return;
-          }
-
           if (hits.length === 0) {
             suggestList.hidden = true;
             return;
@@ -466,11 +459,12 @@ export class StartMenu {
           }
           suggestList.hidden = false;
         } catch {
+          if (!suggestList) return;
           const item = document.createElement('button');
           item.type = 'button';
           item.className = 'suggest-item';
           item.disabled = true;
-          item.textContent = 'Search unavailable';
+          item.textContent = 'Address not found';
           suggestList.appendChild(item);
           suggestList.hidden = false;
         }
@@ -480,12 +474,12 @@ export class StartMenu {
     destInput.addEventListener('blur', () => {
       if (blurTimer) window.clearTimeout(blurTimer);
       blurTimer = window.setTimeout(() => {
-        suggestList.hidden = true;
+        if (suggestList) suggestList.hidden = true;
       }, 150);
     });
 
     destInput.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape') {
+      if (e.key === 'Escape' && suggestList) {
         suggestList.hidden = true;
       }
     });
@@ -496,15 +490,22 @@ export class StartMenu {
       if (!text) return;
 
       const btn = this.root.querySelector('#home-save') as HTMLButtonElement;
-      if (!hasTomTomKey()) {
-        btn.title = 'Needs VITE_TOMTOM_API_KEY in .env.local';
-        return;
-      }
-
+      const nominatimAttribution = this.root.querySelector('#nominatim-attribution') as HTMLElement;
       try {
-        const hits = await geocode(text);
+        const near = CITIES.find((c) => c.id === this.cityId) ?? undefined;
+        const hits = await overpassGeocode(text, near);
         if (hits.length === 0) {
-          btn.title = 'Address not found';
+          const nominatimHits = await nominatimSearch(text);
+          if (nominatimHits.length === 0) {
+            btn.title = 'Address not found';
+            return;
+          }
+          const hit = nominatimHits[0];
+          saveSettings({ home: { lat: hit.lat, lon: hit.lon, label: hit.label } });
+          input.value = hit.label;
+          (this.root.querySelector('[data-start="home"]') as HTMLButtonElement).removeAttribute('disabled');
+          btn.title = '';
+          if (nominatimAttribution) nominatimAttribution.hidden = false;
           return;
         }
         const hit = hits[0];
