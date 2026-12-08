@@ -21,6 +21,11 @@ const TS = 256;
 const REBUILD_M = 350;
 /** v1.7: Ontario Imagery Web Map Service (Land Information Ontario). Open Government Licence – Ontario; no key. */
 export const OIWMS = 'https://ws.lioservices.lrc.gov.on.ca/arcgis2/rest/services/LIO_Imagery/Ontario_Imagery_Web_Map_Service';
+/**
+ * Ontario orthophotography covers Kitchener-Waterloo, Guelph, Cambridge, rural Waterloo Region,
+ * the 401 corridor to Milton, and the GTA. Where the source has no coverage, the function returns false
+ * and the game falls back to procedural textures.
+ */
 export async function ontarioCovers(lat: number, lon: number): Promise<boolean> {
   try {
     const q = `${OIWMS}_Source/MapServer/identify?geometry=${lon},${lat}&geometryType=esriGeometryPoint&sr=4326&layers=all&tolerance=1&mapExtent=${lon},${lat},${lon + 0.01},${lat + 0.01}&imageDisplay=100,100,96&returnGeometry=false&f=json`;
