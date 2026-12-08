@@ -51,6 +51,22 @@ export const CITIES: CitySpawn[] = [
     lon: -80.5235,
     headingDeg: 90,
   },
+  {
+    id: 'guelph',
+    name: 'Guelph',
+    region: 'Ontario, Canada',
+    lat: 43.5448,
+    lon: -80.2482,
+    headingDeg: 90,
+  },
+  {
+    id: 'cambridge',
+    name: 'Cambridge',
+    region: 'Ontario, Canada',
+    lat: 43.3616,
+    lon: -80.3144,
+    headingDeg: 90,
+  },
 ];
 
 export function getCityById(id: string): CitySpawn {
