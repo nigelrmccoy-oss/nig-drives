@@ -172,6 +172,7 @@ export class Game {
       () => this.cycleTime(),
     );
     this.hud.setAssistHandler((a) => this.applyAssists(a));
+    this.hud.onOpenPanel = () => this.drivePanel.toggle();
     this.telemetryPlus = new TelemetryPlus(parent);
     this.drivePanel = new DrivePanel(parent, {
       planRoute: (q) => void this.planRoute(q),
@@ -342,6 +343,7 @@ export class Game {
     this.hud.setCameraMode('chase');
     this.hud.setWeather(this.env.weather);
     this.hud.setTime(this.env.getTimeLabel(), this.env.timePaused, this.env.getDayLengthMinutes());
+    this.hud.setAutopilot(false, AP_PROFILES[this.autoDriver.profile].label);
     // v1.7: route the start-menu destination once the map is up
     if (opts.destQuery) void this.planRoute(opts.destQuery);
     // v1.3.5 P2-3: compile the world's shaders behind the loading screen
@@ -542,12 +544,14 @@ export class Game {
       return;
     }
     this.autopilotOn = !this.autopilotOn;
+    this.hud.setAutopilot(this.autopilotOn, AP_PROFILES[this.autoDriver.profile].label);
     this.hud.setStatus(this.autopilotOn ? 'Autopilot on (' + AP_PROFILES[this.autoDriver.profile].label + ')' : 'Autopilot off');
   }
   /** v1.7: K key and the Drive panel. */
   private cycleAutopilotProfile(): void {
     const order = Object.keys(AP_PROFILES) as Array<keyof typeof AP_PROFILES>;
     this.autoDriver.profile = order[(order.indexOf(this.autoDriver.profile) + 1) % order.length];
+    this.hud.setAutopilot(this.autopilotOn, AP_PROFILES[this.autoDriver.profile].label);
     this.hud.setStatus('Autopilot profile: ' + AP_PROFILES[this.autoDriver.profile].label);
   }
 
