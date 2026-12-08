@@ -109,7 +109,7 @@ export function derivePhysicsSpec(spec: VehicleSpec): PhysicsSpec {
       C: bus ? 1.45 : 1.6,
       peakSlip: bus ? 0.14 : 0.11,
       peakAngle: bus ? 0.16 : 0.14,
-      loadSensitivity: bus ? 0.05 : 0.08,
+      loadSensitivity: bus ? 0.05 : 0.12, // ESTIMATE: typical passenger-car load sensitivity is roughly 0.1–0.2
       rollingRes: crr,
       relaxLength: bus ? 0.6 : 0.35,
       inertia: bus ? 14 : 1.1,
