@@ -392,7 +392,7 @@ export class Game {
       this.hud.setStatus('Finding ' + query + '…');
       const hits = await geocode(query, here);
       if (!hits.length) {
-        this.hud.setStatus('Address not found: ' + query);
+        this.hud.setStatus('No address found near you, try adding the city');
         return;
       }
       const dest = hits[0];
@@ -412,8 +412,12 @@ export class Game {
       );
       tiles.prefetchRoute(nav.points);
       this.hud.setStatus('Route to ' + dest.label + ': ' + (route.lengthM / 1000).toFixed(1) + ' km · O for autopilot');
-    } catch {
-      this.hud.setStatus('Route unavailable (offline?)');
+    } catch (err) {
+      if (!hasTomTomKey()) {
+        this.hud.setStatus('Navigation needs VITE_TOMTOM_API_KEY in .env.local');
+      } else {
+        this.hud.setStatus('Route unavailable (offline?)');
+      }
     }
   }
 
