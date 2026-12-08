@@ -267,11 +267,17 @@ export class StartMenu {
         <div id="dest-suggest" class="suggest-list" hidden></div>
 
         <div class="menu-actions">
-          <button type="button" id="start-btn">Start driving</button>
+          <button type="button" id="start-btn">
+            <strong>Free drive</strong><br>
+            <small>Drive any car anywhere in Ontario</small>
+          </button>
           <button type="button" id="tune-btn" class="secondary-btn">Tune / upgrades</button>
           <button type="button" id="options-btn" class="secondary-btn">Options</button>
           <button type="button" id="tut-btn" class="secondary-btn">Tutorial</button>
-          <button type="button" id="career-btn" class="secondary-btn">Career</button>
+          <button type="button" id="career-btn" class="secondary-btn">
+            <strong>Career</strong><br>
+            <small>Win events, earn credits, buy cars <span style="opacity:0.6">(early, in progress)</span></small>
+          </button>
           <button type="button" id="dyno-btn" class="secondary-btn">Dyno: ${VEHICLE_SPECS[this.vehicle].variantLabel}</button>
         </div>
 
