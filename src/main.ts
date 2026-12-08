@@ -6,6 +6,7 @@ import { PauseMenu } from './game/ui/PauseMenu';
 import { OptionsMenu } from './game/ui/OptionsMenu';
 import { Tutorial } from './game/ui/Tutorial';
 import { TunePanel } from './game/ui/TunePanel';
+import { CareerMenu } from './game/ui/CareerMenu';
 import { setDiskCapGb } from './game/map/OverpassCache';
 import { loadSettings } from './game/save/settings';
 
@@ -22,10 +23,24 @@ const pause = new PauseMenu(app);
 const options = new OptionsMenu(app);
 const tutorial = new Tutorial(app);
 const tune = new TunePanel(app);
+const career = new CareerMenu(app);
 
 menu.onTune = (id) => tune.open(id);
 menu.onOptions = () => options.show();
 menu.onTutorial = () => tutorial.maybeStart(true);
+menu.onCareer = () => {
+  menu.hide();
+  career.show();
+};
+((career as unknown) as { onBack: () => void }).onBack = () => {
+  career.hide();
+  menu.show();
+};
+career.onDrive = async (vehicle, eventId) => {
+  career.hide();
+  menu.hide();
+  await game.start({ ...((menu as unknown) as { currentSelection: () => StartSelection }).currentSelection(), vehicle, careerEvent: eventId });
+};
 tune.onClose = () => {};
 
 pause.onResume = () => {
