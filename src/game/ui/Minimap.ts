@@ -1,5 +1,13 @@
 import type { RoadCenterline } from '../map/RoadBuilder';
 
+interface Place {
+  name: string;
+  lat: number;
+  lon: number;
+}
+
+declare function nearestPlace(lat: number, lon: number): Place;
+
 /**
  * Corner minimap — click to expand a semi-transparent corner panel (not a
  * full-screen takeover). Click again or press Escape to dismiss.
@@ -16,9 +24,12 @@ export class Minimap {
   private expandedRange = 1200;
   private panX = 0;
   private panZ = 0;
+  private px = 0;
+  private pz = 0;
   private dragFrom: { x: number; y: number } | null = null;
   private dragMoved = false;
   private onKey: (e: KeyboardEvent) => void;
+  private cityLabel: HTMLElement | null = null;
 
   constructor(parent: HTMLElement) {
     this.root = document.createElement('div');
@@ -67,7 +78,15 @@ export class Minimap {
         this.dragMoved = false;
         return;
       }
-      this.toggle();
+      if (this.expanded) {
+        // Show city name at click point
+        const rect = this.canvas.getBoundingClientRect();
+        const clickX = e.clientX - rect.left;
+        const clickY = e.clientY - rect.top;
+        this.showCityAt(clickX, clickY);
+      } else {
+        this.toggle();
+      }
     });
 
     this.canvas.addEventListener('wheel', (e) => {
@@ -198,6 +217,8 @@ export class Minimap {
     /** v1.7: tiles still loading, shaded amber. */
     loading?: Array<{ minX: number; minZ: number; maxX: number; maxZ: number }>,
   ): void {
+    this.px = px;
+    this.pz = pz;
     const s = this.canvas.width;
     const range = this.expanded ? this.expandedRange : this.range;
     const ctx = this.ctx;
@@ -211,8 +232,8 @@ export class Minimap {
     ctx.strokeRect(1, 1, s - 2, s - 2);
 
     const scale = s / (range * 2);
-    const mapCx = this.expanded ? px + this.panX : px;
-    const mapCy = this.expanded ? pz + this.panZ : pz;
+    const mapCx = this.expanded ? this.px + this.panX : this.px;
+    const mapCy = this.expanded ? this.pz + this.panZ : this.pz;
     const toSx = (x: number) => (x - mapCx) * scale + s / 2;
     // World is X east / Z south (v1.3.2), so north-up maps +Z straight down the canvas
     const toSy = (z: number) => (z - mapCy) * scale + s / 2;
@@ -326,6 +347,66 @@ export class Minimap {
     ctx.fillStyle = 'rgba(201, 163, 106, 0.9)';
     ctx.font = 'bold 10px system-ui, sans-serif';
     ctx.fillText('N', s - 16, 14);
+  }
+
+  private showCityAt(canvasX: number, canvasY: number): void {
+    const s = this.canvas.width;
+    const range = this.expandedRange;
+    const scale = s / (range * 2);
+    const mapCx = this.px + this.panX;
+    const mapCy = this.pz + this.panZ;
+
+    // Convert canvas coordinates to world coordinates
+    const worldX = mapCx + (canvasX - s / 2) / scale;
+    const worldZ = mapCy + (canvasY - s / 2) / scale;
+
+    // Find nearest place and calculate distance
+    const k = Math.cos((worldX * Math.PI) / 180);
+    // Find nearest place and calculate distance
+    const place = nearestPlace(worldX, worldZ);
+    const distanceKm = Math.hypot(worldX - place.lat, (worldZ - place.lon) * k) * 111.32;
+
+    // Create label
+    if (this.cityLabel) {
+      this.cityLabel.remove();
+    }
+
+    this.cityLabel = document.createElement('div');
+    this.cityLabel.className = 'minimap-city-label';
+    this.cityLabel.textContent = `${place.name} (${Math.round(distanceKm * 10) / 10} km)`;
+    this.cityLabel.style.position = 'absolute';
+    this.cityLabel.style.left = `${canvasX + 12}px`;
+    this.cityLabel.style.top = `${canvasY + 4}px`;
+    this.cityLabel.style.color = '#e8d5b0';
+    this.cityLabel.style.background = 'rgba(10, 12, 16, 0.7)';
+    this.cityLabel.style.padding = '4px 8px';
+    this.cityLabel.style.borderRadius = '4px';
+    this.cityLabel.style.fontSize = '12px';
+    this.cityLabel.style.pointerEvents = 'none';
+    this.cityLabel.style.zIndex = '10';
+    this.cityLabel.style.opacity = '0';
+    this.cityLabel.style.transition = 'opacity 0.2s';
+    this.root.appendChild(this.cityLabel);
+
+    // Fade in
+    setTimeout(() => {
+      if (this.cityLabel) {
+        this.cityLabel.style.opacity = '1';
+      }
+    }, 10);
+
+    // Fade out after 4 seconds
+    setTimeout(() => {
+      if (this.cityLabel) {
+        this.cityLabel.style.opacity = '0';
+        setTimeout(() => {
+          if (this.cityLabel) {
+            this.cityLabel.remove();
+            this.cityLabel = null;
+          }
+        }, 200);
+      }
+    }, 4000);
   }
 
   dispose(): void {
