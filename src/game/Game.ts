@@ -26,10 +26,10 @@ import { QUALITY, loadQualityLevel, saveQualityLevel, type QualityLevel, type Qu
 import { TextureLibrary } from './visuals/TextureLibrary';
 import { Splash } from './visuals/Splash';
 import { routeProgress, clearRoute, nav, setRoute } from './nav/route';
-import { geocode, fetchRoute, hasTomTomKey } from './nav/tomtom';
 import { DrivePanel } from './ui/DrivePanel';
 import { NavScreen } from './ui/NavScreen';
 import { AutoDriver, AP_PROFILES, limitKmh } from './nav/autopilot';
+import { planRoute, toggleAutopilot, cycleAutopilotProfile, saveLastDrive } from './gameNav';
 import { signalState } from './map/TrafficControls';
 import { EventRun } from './career/events';
 import { finishEvent } from './career/career';
@@ -117,8 +117,8 @@ export class Game {
   private candStreet = '';
   private candFor = 0;
   private hintAcc = 0;
-  private autopilotOn = false;
-  private slewOn = false;
+  autopilotOn = false;
+  slewOn = false;
   private slewRateIdx = 2;
   private simSpeed = 1;
   private lastDriveAcc = 0;
@@ -380,45 +380,20 @@ export class Game {
 
   /** v1.7 playtest: geocode near the car, route with TomTom, show it on the HUD and minimap. */
   private async planRoute(query: string): Promise<void> {
-    const v = this.vehicle;
-    const tiles = this.tiles;
-    if (!v || !tiles) return;
-    if (!hasTomTomKey()) {
-      this.hud.setStatus('Navigation needs VITE_TOMTOM_API_KEY in .env.local');
-      return;
-    }
-    try {
-      const here = tiles.origin.toLatLon(v.position.x, v.position.z);
-      this.hud.setStatus('Finding ' + query + '…');
-      const hits = await geocode(query, here);
-      if (!hits.length) {
-        this.hud.setStatus('No address found near you, try adding the city');
-        return;
-      }
-      const dest = hits[0];
-      const route = await fetchRoute(here, dest);
-      if (!route || route.points.length < 2) {
-        this.hud.setStatus('No route to ' + dest.label);
-        return;
-      }
-      if (this.tiles !== tiles) return;
-      setRoute(
-        route.points.map((p) => {
-          const l = tiles.origin.toLocal(p.lat, p.lon);
-          return { x: l.x, z: l.z };
-        }),
-        route.instructions,
-        dest.label,
-      );
-      tiles.prefetchRoute(nav.points);
-      this.hud.setStatus('Route to ' + dest.label + ': ' + (route.lengthM / 1000).toFixed(1) + ' km · O for autopilot');
-    } catch (err) {
-      if (!hasTomTomKey()) {
-        this.hud.setStatus('Navigation needs VITE_TOMTOM_API_KEY in .env.local');
-      } else {
-        this.hud.setStatus('Route unavailable (offline?)');
-      }
-    }
+    return planRoute({
+      vehicle: this.vehicle,
+      tiles: this.tiles,
+      hud: this.hud,
+      minimap: this.minimap,
+      drivePanel: this.drivePanel,
+      autoDriver: this.autoDriver,
+      autopilotOn: this.autopilotOn,
+      slewOn: this.slewOn,
+      planRoute: (q) => this.planRoute(q),
+      toggleAutopilot: () => this.toggleAutopilot(),
+      cycleAutopilotProfile: () => this.cycleAutopilotProfile(),
+      saveLastDrive: () => this.saveLastDrive(),
+    }, query);
   }
 
   /**
@@ -543,20 +518,37 @@ export class Game {
 
   /** v1.7: O key and the Drive panel. */
   private toggleAutopilot(): void {
-    if (!this.autopilotOn && !nav.active) {
-      this.hud.setStatus('Autopilot needs a route: press Tab and set a destination');
-      return;
-    }
-    this.autopilotOn = !this.autopilotOn;
-    this.hud.setAutopilot(this.autopilotOn, AP_PROFILES[this.autoDriver.profile].label);
-    this.hud.setStatus(this.autopilotOn ? 'Autopilot on (' + AP_PROFILES[this.autoDriver.profile].label + ')' : 'Autopilot off');
+    toggleAutopilot({
+      vehicle: this.vehicle,
+      tiles: this.tiles,
+      hud: this.hud,
+      minimap: this.minimap,
+      drivePanel: this.drivePanel,
+      autoDriver: this.autoDriver,
+      autopilotOn: this.autopilotOn,
+      slewOn: this.slewOn,
+      planRoute: (q) => this.planRoute(q),
+      toggleAutopilot: () => this.toggleAutopilot(),
+      cycleAutopilotProfile: () => this.cycleAutopilotProfile(),
+      saveLastDrive: () => this.saveLastDrive(),
+    });
   }
   /** v1.7: K key and the Drive panel. */
   private cycleAutopilotProfile(): void {
-    const order = Object.keys(AP_PROFILES) as Array<keyof typeof AP_PROFILES>;
-    this.autoDriver.profile = order[(order.indexOf(this.autoDriver.profile) + 1) % order.length];
-    this.hud.setAutopilot(this.autopilotOn, AP_PROFILES[this.autoDriver.profile].label);
-    this.hud.setStatus('Autopilot profile: ' + AP_PROFILES[this.autoDriver.profile].label);
+    cycleAutopilotProfile({
+      vehicle: this.vehicle,
+      tiles: this.tiles,
+      hud: this.hud,
+      minimap: this.minimap,
+      drivePanel: this.drivePanel,
+      autoDriver: this.autoDriver,
+      autopilotOn: this.autopilotOn,
+      slewOn: this.slewOn,
+      planRoute: (q) => this.planRoute(q),
+      toggleAutopilot: () => this.toggleAutopilot(),
+      cycleAutopilotProfile: () => this.cycleAutopilotProfile(),
+      saveLastDrive: () => this.saveLastDrive(),
+    });
   }
 
   /** v1.7 floating origin: restart the world centred on the stopped car (same car, pose and route), so float precision stays good on long drives. */
@@ -592,12 +584,20 @@ export class Game {
 
   /** v1.7: remember where the car is, for Continue on the start menu. */
   private saveLastDrive(): void {
-    const v = this.vehicle;
-    const tiles = this.tiles;
-    if (!v || !tiles || this.slewOn || !Number.isFinite(v.position.x) || !Number.isFinite(v.position.z)) return;
-    const ll = tiles.origin.toLatLon(v.position.x, v.position.z);
-    const near = nearestPlace(ll.lat, ll.lon);
-    saveSettings({ lastDrive: { lat: ll.lat, lon: ll.lon, headingDeg: (v.getCompassHeading() * 180) / Math.PI, label: near ? near.name : ll.lat.toFixed(3) + ', ' + ll.lon.toFixed(3), savedAt: new Date().toISOString() } });
+    saveLastDrive({
+      vehicle: this.vehicle,
+      tiles: this.tiles,
+      hud: this.hud,
+      minimap: this.minimap,
+      drivePanel: this.drivePanel,
+      autoDriver: this.autoDriver,
+      autopilotOn: this.autopilotOn,
+      slewOn: this.slewOn,
+      planRoute: (q) => this.planRoute(q),
+      toggleAutopilot: () => this.toggleAutopilot(),
+      cycleAutopilotProfile: () => this.cycleAutopilotProfile(),
+      saveLastDrive: () => this.saveLastDrive(),
+    });
   }
 
   private cycleWeather(): void {
