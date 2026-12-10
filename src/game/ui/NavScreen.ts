@@ -1,4 +1,5 @@
 import type { RoadCenterline } from '../map/RoadBuilder';
+import { CROSSINGS, loadCrossing, saveCrossing, type CrossingId } from '../nav/crossings';
 
 export interface NavScreenData {
   x: number;
@@ -16,6 +17,10 @@ export interface NavScreenData {
   street: string;
   limitKmh: number | null;
   autopilot: string;
+}
+
+export interface NavScreenOptions {
+  onCrossingChange?: ((id: CrossingId) => void) | null;
 }
 
 const SIZES = [240, 300, 360, 440];
@@ -50,11 +55,14 @@ export class NavScreen {
   private streetEl: HTMLDivElement;
   private limitEl: HTMLDivElement;
   private apEl: HTMLDivElement;
+  private crossingEl: HTMLDivElement;
   private sizeIdx = 1;
   private headingUp = true;
   private lastAt = 0;
+  private onCrossingChange: ((id: CrossingId) => void) | null = null;
 
-  constructor(parent: HTMLElement) {
+  constructor(parent: HTMLElement, options: NavScreenOptions = {}) {
+    this.onCrossingChange = options.onCrossingChange ?? null;
     try {
       const s = parseInt(localStorage.getItem(SIZE_KEY) ?? '', 10);
       if (s >= 0 && s < SIZES.length) this.sizeIdx = s;
@@ -92,6 +100,22 @@ export class NavScreen {
     const bottom = div('display:flex;align-items:center;gap:6px');
     this.apEl = div('flex:1;color:#9fb0c3');
 
+    this.crossingEl = div('display:flex;gap:4px');
+    for (const id of Object.keys(CROSSINGS) as CrossingId[]) {
+      const b = document.createElement('button');
+      b.textContent = id;
+      b.title = `Route via ${id}`;
+      b.style.cssText = 'background:#232c38;color:#e8edf2;border:1px solid #3a4656;border-radius:6px;padding:1px 6px;cursor:pointer;font:11px system-ui,sans-serif';
+      b.addEventListener('click', () => {
+        saveCrossing(id);
+        this.updateCrossingButtons(id);
+        if (this.onCrossingChange) this.onCrossingChange(id);
+      });
+      this.crossingEl.appendChild(b);
+    }
+    const crossing = loadCrossing();
+    this.updateCrossingButtons(crossing ?? (Object.keys(CROSSINGS)[0] as CrossingId));
+
     const btn = (label: string, title: string, fn: () => void): HTMLButtonElement => {
       const b = document.createElement('button');
       b.type = 'button';
@@ -107,6 +131,7 @@ export class NavScreen {
 
     bottom.append(
       this.apEl,
+      this.crossingEl,
       btn('−', 'Smaller', () => this.resize(-1)),
       btn('+', 'Larger', () => this.resize(1)),
       btn('N', 'North up / heading up', () => {
@@ -167,6 +192,13 @@ export class NavScreen {
     this.apEl.textContent = d.autopilot;
 
     this.draw(d, routed);
+  }
+
+  private updateCrossingButtons(selected: CrossingId): void {
+    for (const child of this.crossingEl.children) {
+      const b = child as HTMLButtonElement;
+      b.style.fontWeight = b.textContent === selected ? 'bold' : 'normal';
+    }
   }
 
   private draw(d: NavScreenData, routed: boolean): void {
