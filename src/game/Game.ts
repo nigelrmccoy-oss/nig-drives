@@ -26,6 +26,7 @@ import { QUALITY, loadQualityLevel, saveQualityLevel, type QualityLevel, type Qu
 import { TextureLibrary } from './visuals/TextureLibrary';
 import { Splash } from './visuals/Splash';
 import { routeProgress, clearRoute, nav, setRoute } from './nav/route';
+import { handlePanelKeys, handleSimSpeedKeys } from './gameFrame';
 import { DrivePanel } from './ui/DrivePanel';
 import { NavScreen } from './ui/NavScreen';
 import { AutoDriver, AP_PROFILES, limitKmh } from './nav/autopilot';
@@ -74,11 +75,11 @@ export class Game {
   private scene: THREE.Scene;
   private camera: THREE.PerspectiveCamera;
   private chase: ChaseCamera;
-  private input = new Input();
-  private hud: HUD;
+  input = new Input();
+  hud: HUD;
   private minimap: Minimap;
   private telemetryPlus: TelemetryPlus;
-  private drivePanel: DrivePanel;
+  drivePanel: DrivePanel;
   private navScreen: NavScreen;
   private panelAcc = 0;
   private env: Environment;
@@ -120,7 +121,7 @@ export class Game {
   autopilotOn = false;
   slewOn = false;
   private slewRateIdx = 2;
-  private simSpeed = 1;
+  simSpeed = 1;
   private lastDriveAcc = 0;
   private lastOpts: GameStartOptions | null = null;
   private recentring = false;
@@ -517,7 +518,7 @@ export class Game {
   }
 
   /** v1.7: O key and the Drive panel. */
-  private toggleAutopilot(): void {
+  toggleAutopilot(): void {
     toggleAutopilot({
       vehicle: this.vehicle,
       tiles: this.tiles,
@@ -534,7 +535,7 @@ export class Game {
     });
   }
   /** v1.7: K key and the Drive panel. */
-  private cycleAutopilotProfile(): void {
+  cycleAutopilotProfile(): void {
     cycleAutopilotProfile({
       vehicle: this.vehicle,
       tiles: this.tiles,
@@ -711,22 +712,9 @@ export class Game {
         saveSettings({ firstDriveHintsDone: true });
       }
     }
-    if (this.input.consumePanelToggle()) this.drivePanel.toggle();
-    if (this.input.consumeAutopilotToggle()) {
-      this.toggleAutopilot();
-      if (!this.autopilotOn) this.simSpeed = Math.min(this.simSpeed, 16);
-    }
-    if (this.input.consumeAutopilotProfile()) this.cycleAutopilotProfile();
+    handlePanelKeys(this);
     this.tiles.controls.update(performance.now() / 1000);
-    if (this.input.consumeSimFaster()) {
-      this.simSpeed = Math.min(this.simSpeed * 2, this.autopilotOn && nav.active ? 64 : 16);
-      this.hud.setStatus(`Sim speed ${this.simSpeed}×`);
-    }
-    if (this.input.consumeSimSlower()) {
-      this.simSpeed = Math.max(this.simSpeed / 2, 1);
-      if (this.simSpeed > 16 && !this.autopilotOn && !nav.active) this.simSpeed = 16;
-      this.hud.setStatus(`Sim speed ${this.simSpeed}×`);
-    }
+    handleSimSpeedKeys(this);
     if (this.input.consumeSlewToggle()) {
       if (this.autopilotOn) {
         this.hud.setStatus('Turn autopilot off first');
