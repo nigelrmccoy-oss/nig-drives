@@ -25,7 +25,7 @@ import { QUALITY, loadQualityLevel, saveQualityLevel, type QualityLevel, type Qu
 import { TextureLibrary } from './visuals/TextureLibrary';
 import { Splash } from './visuals/Splash';
 import { routeProgress, clearRoute, nav, setRoute } from './nav/route';
-import { handlePanelKeys, handleSimSpeedKeys, handleSlewKeys, updateNavHud, updateDrivePanel } from './gameFrame';
+import { handlePanelKeys, handleSimSpeedKeys, handleSlewKeys, updateNavHud, updateDrivePanel, updateHints } from './gameFrame';
 import { DrivePanel } from './ui/DrivePanel';
 import { NavScreen } from './ui/NavScreen';
 import { AutoDriver, AP_PROFILES, limitKmh } from './nav/autopilot';
@@ -116,12 +116,12 @@ export class Game {
   signStreet = '';
   candStreet = '';
   candFor = 0;
-  private hintAcc = 0;
+  hintAcc = 0;
   autopilotOn = false;
   slewOn = false;
   slewRateIdx = 2;
   simSpeed = 1;
-  private lastDriveAcc = 0;
+  lastDriveAcc = 0;
   private lastOpts: GameStartOptions | null = null;
   private recentring = false;
   private stopDoneId = -1;
@@ -583,7 +583,7 @@ export class Game {
   }
 
   /** v1.7: remember where the car is, for Continue on the start menu. */
-  private saveLastDrive(): void {
+  saveLastDrive(): void {
     saveLastDrive({
       vehicle: this.vehicle,
       tiles: this.tiles,
@@ -901,24 +901,7 @@ export class Game {
     this.hintAcc += dt;
     if (this.hintAcc >= 0.25) {
       this.hintAcc = 0;
-      const c = this.vehicle.getCompassHeading();
-      const forwardX = Math.sin(c);
-      const forwardZ = -Math.cos(c);
-      const rightX = Math.cos(c);
-      const rightZ = Math.sin(c);
-      const aheadX = v.position.x + forwardX * 30;
-      const aheadZ = v.position.z + forwardZ * 30;
-      const leftX = aheadX + rightX * 15;
-      const leftZ = aheadZ + rightZ * 15;
-      const rightX2 = aheadX - rightX * 15;
-      const rightZ2 = aheadZ - rightZ * 15;
-      const leftHit = this.tiles.roadIndex.nearest(leftX, leftZ, 8);
-      const rightHit = this.tiles.roadIndex.nearest(rightX2, rightZ2, 8);
-      const leftName = leftHit ? (leftHit.line.name ?? leftHit.line.ref ?? '') : '';
-      const rightName = rightHit ? (rightHit.line.name ?? rightHit.line.ref ?? '') : '';
-      if (leftName !== this.signStreet && rightName !== this.signStreet) {
-        this.hud.setSideHints(leftName, rightName);
-      }
+      updateHints(this, dt, v, this.tiles);
     }
     const showBoost =
       this.vehicle.spec.id.includes('tdi') || this.vehicle.spec.id.includes('vr6');

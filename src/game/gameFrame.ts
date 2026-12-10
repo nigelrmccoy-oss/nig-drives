@@ -1,9 +1,9 @@
 import type { Input } from './input/Input';
 import type { HUD } from './ui/HUD';
 import type { DrivePanel } from './ui/DrivePanel';
+import type { Vehicle } from './vehicles/Vehicle';
 import { nav, routeProgress, clearRoute } from './nav/route';
-import { Vehicle } from './vehicles/Vehicle';
-import type { TileManager, SurfaceSample } from './map/TileManager';
+import { TileManager, type SurfaceSample } from './map/TileManager';
 import { AP_PROFILES, type AutoDriver } from './nav/autopilot';
 import { COMPOUNDS } from './tuning/compounds';
 import { loadSettings } from './save/settings';
@@ -26,8 +26,11 @@ export interface GameFrameHost {
   env: Environment;
   panelAcc: number;
   autoDriver: AutoDriver;
+  lastDriveAcc: number;
+  hintAcc: number;
   toggleAutopilot(): void;
   cycleAutopilotProfile(): void;
+  saveLastDrive(): void;
 }
 
 export function handlePanelKeys(g: GameFrameHost): void {
@@ -72,7 +75,7 @@ export function handleSlewKeys(g: GameFrameHost, v: Vehicle, tiles: TileManager)
         if (diff > Math.PI / 2 || diff < -Math.PI / 2) {
           b += Math.PI;
         }
-        v.setPose(hit.x, hit.z, Vehicle.compassToYaw(b));
+        v.setPose(hit.x, hit.z, (v as any).compassToYaw(b));
         v.position.y = hit.y;
         v.mesh.position.y = hit.y;
         g.lastGroundY = hit.y;
@@ -158,5 +161,35 @@ export function updateDrivePanel(g: GameFrameHost, dt: number, v: Vehicle, tiles
       autopilotOn: g.autopilotOn,
       profileLabel: AP_PROFILES[g.autoDriver.profile].label,
     });
+  }
+}
+
+export function updateHints(g: GameFrameHost, dt: number, v: Vehicle, tiles: TileManager): void {
+  g.lastDriveAcc += dt;
+  if (g.lastDriveAcc >= 10) {
+    g.lastDriveAcc = 0;
+    g.saveLastDrive();
+  }
+  g.hintAcc += dt;
+  if (g.hintAcc >= 0.25) {
+    g.hintAcc = 0;
+    const c = v.getCompassHeading();
+    const forwardX = Math.sin(c);
+    const forwardZ = Math.cos(c);
+    const rightX = Math.cos(c);
+    const rightZ = Math.sin(c);
+    const aheadX = v.position.x + forwardX * 30;
+    const aheadZ = v.position.z + forwardZ * 30;
+    const leftX = aheadX + rightX * 15;
+    const leftZ = aheadZ + rightZ * 15;
+    const rightX2 = aheadX - rightX * 15;
+    const rightZ2 = aheadZ - rightZ * 15;
+    const leftHit = tiles.roadIndex.nearest(leftX, leftZ, 8);
+    const rightHit = tiles.roadIndex.nearest(rightX2, rightZ2, 8);
+    const leftName = leftHit ? (leftHit.line.name ?? leftHit.line.ref ?? '') : '';
+    const rightName = rightHit ? (rightHit.line.name ?? rightHit.line.ref ?? '') : '';
+    if (leftName !== g.signStreet && rightName !== g.signStreet) {
+      g.hud.setSideHints(leftName, rightName);
+    }
   }
 }
