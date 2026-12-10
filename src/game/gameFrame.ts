@@ -1,7 +1,7 @@
 import type { Input } from './input/Input';
 import type { HUD } from './ui/HUD';
 import type { DrivePanel } from './ui/DrivePanel';
-import { nav } from './nav/route';
+import { nav, routeProgress, clearRoute } from './nav/route';
 import { Vehicle } from './vehicles/Vehicle';
 import type { TileManager } from './map/TileManager';
 
@@ -14,6 +14,11 @@ export interface GameFrameHost {
   slewOn: boolean;
   slewRateIdx: number;
   lastGroundY: number;
+  signStreet: string;
+  candStreet: string;
+  candFor: number;
+  offRouteFor: number;
+  lastRerouteAt: number;
   toggleAutopilot(): void;
   cycleAutopilotProfile(): void;
 }
@@ -79,5 +84,51 @@ export function handleSlewKeys(g: GameFrameHost, v: Vehicle, tiles: TileManager)
   if (g.input.consumeSlewSlower()) {
     g.slewRateIdx = Math.max(g.slewRateIdx - 1, 0);
     g.hud.setStatus(`SLEW ${SLEW_RATES[g.slewRateIdx]} m/s`);
+  }
+}
+
+export function updateNavHud(g: GameFrameHost, v: Vehicle, tiles: TileManager, dt: number): void {
+  const navHit = tiles.roadIndex.nearest(v.position.x, v.position.z, 12);
+  const street = navHit ? (navHit.line.name ?? navHit.line.ref ?? '') : '';
+  if (street && street !== g.signStreet) {
+    if (street === g.candStreet) {
+      g.candFor += dt;
+    } else {
+      g.candStreet = street;
+      g.candFor = 0;
+    }
+    if (g.candFor >= 1 && g.signStreet) {
+      g.hud.showTurnSign(street);
+      g.signStreet = street;
+    }
+  } else if (street === g.signStreet) {
+    g.candFor = 0;
+  }
+  g.hud.setNav(v.getCompassHeading(), street);
+  const prog = routeProgress(v.position.x, v.position.z);
+  if (prog === null) {
+    g.hud.clearGuidance();
+  } else {
+    g.hud.setGuidance(prog.nextText, prog.distToNextM, prog.remainingM, prog.remainingM / Math.max(5, v.speed));
+    if (prog.offRouteM > 40) {
+      g.offRouteFor += dt;
+    } else {
+      g.offRouteFor = 0;
+    }
+    if (g.offRouteFor > 5 && performance.now() - g.lastRerouteAt > 10_000) {
+      g.lastRerouteAt = performance.now();
+      g.offRouteFor = 0;
+      g.hud.setStatus('Rerouting…');
+      clearRoute();
+    }
+    if (prog.remainingM < 15) {
+      clearRoute();
+      g.hud.clearGuidance();
+      g.hud.setStatus('Arrived');
+      if (g.autopilotOn && v.speed < 1) {
+        g.autopilotOn = false;
+        g.hud.setStatus('Arrived — autopilot off');
+      }
+    }
   }
 }

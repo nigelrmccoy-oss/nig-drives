@@ -26,7 +26,7 @@ import { QUALITY, loadQualityLevel, saveQualityLevel, type QualityLevel, type Qu
 import { TextureLibrary } from './visuals/TextureLibrary';
 import { Splash } from './visuals/Splash';
 import { routeProgress, clearRoute, nav, setRoute } from './nav/route';
-import { handlePanelKeys, handleSimSpeedKeys, handleSlewKeys } from './gameFrame';
+import { handlePanelKeys, handleSimSpeedKeys, handleSlewKeys, updateNavHud } from './gameFrame';
 import { DrivePanel } from './ui/DrivePanel';
 import { NavScreen } from './ui/NavScreen';
 import { AutoDriver, AP_PROFILES, limitKmh } from './nav/autopilot';
@@ -112,11 +112,11 @@ export class Game {
   private fpsFrames = 0;
   private fpsAcc = 0;
   private fps = 0;
-  private offRouteFor = 0;
-  private lastRerouteAt = 0;
-  private signStreet = '';
-  private candStreet = '';
-  private candFor = 0;
+  offRouteFor = 0;
+  lastRerouteAt = 0;
+  signStreet = '';
+  candStreet = '';
+  candFor = 0;
   private hintAcc = 0;
   autopilotOn = false;
   slewOn = false;
@@ -892,49 +892,7 @@ export class Game {
     this.engineSound.update(this.vehicle);
 
     this.hud.setSpeed(this.vehicle.getSpeedKmh());
-    const navHit = this.tiles.roadIndex.nearest(this.vehicle.position.x, this.vehicle.position.z, 12);
-    const street = navHit ? (navHit.line.name ?? navHit.line.ref ?? '') : '';
-    if (street && street !== this.signStreet) {
-      if (street === this.candStreet) {
-        this.candFor += dt;
-      } else {
-        this.candStreet = street;
-        this.candFor = 0;
-      }
-      if (this.candFor >= 1 && this.signStreet) {
-        this.hud.showTurnSign(street);
-        this.signStreet = street;
-      }
-    } else if (street === this.signStreet) {
-      this.candFor = 0;
-    }
-    this.hud.setNav(this.vehicle.getCompassHeading(), street);
-    const prog = routeProgress(this.vehicle.position.x, this.vehicle.position.z);
-    if (prog === null) {
-      this.hud.clearGuidance();
-    } else {
-      this.hud.setGuidance(prog.nextText, prog.distToNextM, prog.remainingM, prog.remainingM / Math.max(5, this.vehicle.speed));
-      if (prog.offRouteM > 40) {
-        this.offRouteFor += dt;
-      } else {
-        this.offRouteFor = 0;
-      }
-      if (this.offRouteFor > 5 && performance.now() - this.lastRerouteAt > 10_000) {
-        this.lastRerouteAt = performance.now();
-        this.offRouteFor = 0;
-        this.hud.setStatus('Rerouting…');
-        clearRoute();
-      }
-      if (prog.remainingM < 15) {
-        clearRoute();
-        this.hud.clearGuidance();
-        this.hud.setStatus('Arrived');
-        if (this.autopilotOn && this.vehicle.speed < 1) {
-          this.autopilotOn = false;
-          this.hud.setStatus('Arrived — autopilot off');
-        }
-      }
-    }
+    updateNavHud(this, this.vehicle, this.tiles, dt);
     this.hud.setAssists(this.vehicle.getAssistFlags());
     this.hud.setTyreTemps(v.sim.wheels.map((w) => w.tempC), COMPOUNDS[v.compoundId as keyof typeof COMPOUNDS]?.label ?? v.compoundId, loadSettings().units.temp);
     this.hud.setSurface(surface.label, surface.grip);
