@@ -26,7 +26,7 @@ import { QUALITY, loadQualityLevel, saveQualityLevel, type QualityLevel, type Qu
 import { TextureLibrary } from './visuals/TextureLibrary';
 import { Splash } from './visuals/Splash';
 import { routeProgress, clearRoute, nav, setRoute } from './nav/route';
-import { handlePanelKeys, handleSimSpeedKeys } from './gameFrame';
+import { handlePanelKeys, handleSimSpeedKeys, handleSlewKeys } from './gameFrame';
 import { DrivePanel } from './ui/DrivePanel';
 import { NavScreen } from './ui/NavScreen';
 import { AutoDriver, AP_PROFILES, limitKmh } from './nav/autopilot';
@@ -95,7 +95,7 @@ export class Game {
   private raf = 0;
   private post: PostFX;
   private pmrem: THREE.PMREMGenerator;
-  private lastGroundY = 0;
+  lastGroundY = 0;
   private hintT = -1;
   private eventRun: EventRun | null = null;
   private aerialAutoDone = false;
@@ -120,7 +120,7 @@ export class Game {
   private hintAcc = 0;
   autopilotOn = false;
   slewOn = false;
-  private slewRateIdx = 2;
+  slewRateIdx = 2;
   simSpeed = 1;
   private lastDriveAcc = 0;
   private lastOpts: GameStartOptions | null = null;
@@ -715,44 +715,7 @@ export class Game {
     handlePanelKeys(this);
     this.tiles.controls.update(performance.now() / 1000);
     handleSimSpeedKeys(this);
-    if (this.input.consumeSlewToggle()) {
-      if (this.autopilotOn) {
-        this.hud.setStatus('Turn autopilot off first');
-      } else if (this.slewOn) {
-        const hit = this.tiles.roadIndex.nearest(this.vehicle.position.x, this.vehicle.position.z, 60, (l) => l.structure === 'ground');
-        if (!hit) {
-          this.hud.setStatus('No road nearby (60 m)');
-        } else {
-          const p0 = hit.line.points[hit.i];
-          const p1 = hit.line.points[hit.i + 1];
-          const dx = p1.x - p0.x;
-          const dz = p1.z - p0.z;
-          let b = Math.atan2(dx, -dz);
-          const cur = this.vehicle.getCompassHeading();
-          const diff = Math.abs(b - cur);
-          if (diff > Math.PI / 2 || diff < -Math.PI / 2) {
-            b += Math.PI;
-          }
-          this.vehicle.setPose(hit.x, hit.z, Vehicle.compassToYaw(b));
-          this.vehicle.position.y = hit.y;
-          this.vehicle.mesh.position.y = hit.y;
-          this.lastGroundY = hit.y;
-          this.slewOn = false;
-          this.hud.setStatus('Slew off');
-        }
-      } else {
-        this.slewOn = true;
-        this.hud.setStatus(`SLEW ${SLEW_RATES[this.slewRateIdx]} m/s`);
-      }
-    }
-    if (this.input.consumeSlewFaster()) {
-      this.slewRateIdx = Math.min(this.slewRateIdx + 1, SLEW_RATES.length - 1);
-      this.hud.setStatus(`SLEW ${SLEW_RATES[this.slewRateIdx]} m/s`);
-    }
-    if (this.input.consumeSlewSlower()) {
-      this.slewRateIdx = Math.max(this.slewRateIdx - 1, 0);
-      this.hud.setStatus(`SLEW ${SLEW_RATES[this.slewRateIdx]} m/s`);
-    }
+    handleSlewKeys(this, this.vehicle, this.tiles);
 
     // Cap sim speed when many tiles are still loading
     if (this.simSpeed > 2 && this.tiles.pendingTiles() > 6) {
@@ -1161,7 +1124,7 @@ export class Game {
   }
 }
 
-const SLEW_RATES = [1, 3, 10, 30, 100, 300, 1000, 2000];
+import { SLEW_RATES } from './gameFrame';
 
 /** QA / offline: ?fallback=1 or ?offline=1 forces synthetic road grids (no Overpass). */
 function wantsForcedFallback(): boolean {

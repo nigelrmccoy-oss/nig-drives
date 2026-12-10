@@ -2,6 +2,8 @@ import type { Input } from './input/Input';
 import type { HUD } from './ui/HUD';
 import type { DrivePanel } from './ui/DrivePanel';
 import { nav } from './nav/route';
+import { Vehicle } from './vehicles/Vehicle';
+import type { TileManager } from './map/TileManager';
 
 export interface GameFrameHost {
   input: Input;
@@ -9,6 +11,9 @@ export interface GameFrameHost {
   drivePanel: DrivePanel;
   autopilotOn: boolean;
   simSpeed: number;
+  slewOn: boolean;
+  slewRateIdx: number;
+  lastGroundY: number;
   toggleAutopilot(): void;
   cycleAutopilotProfile(): void;
 }
@@ -31,5 +36,48 @@ export function handleSimSpeedKeys(g: GameFrameHost): void {
     g.simSpeed = Math.max(g.simSpeed / 2, 1);
     if (g.simSpeed > 16 && !g.autopilotOn && !nav.active) g.simSpeed = 16;
     g.hud.setStatus(`Sim speed ${g.simSpeed}×`);
+  }
+}
+
+export const SLEW_RATES = [1, 3, 10, 30, 100, 300, 1000, 2000];
+
+export function handleSlewKeys(g: GameFrameHost, v: Vehicle, tiles: TileManager): void {
+  if (g.input.consumeSlewToggle()) {
+    if (g.autopilotOn) {
+      g.hud.setStatus('Turn autopilot off first');
+    } else if (g.slewOn) {
+      const hit = tiles.roadIndex.nearest(v.position.x, v.position.z, 60, (l) => l.structure === 'ground');
+      if (!hit) {
+        g.hud.setStatus('No road nearby (60 m)');
+      } else {
+        const p0 = hit.line.points[hit.i];
+        const p1 = hit.line.points[hit.i + 1];
+        const dx = p1.x - p0.x;
+        const dz = p1.z - p0.z;
+        let b = Math.atan2(dx, -dz);
+        const cur = v.getCompassHeading();
+        const diff = Math.abs(b - cur);
+        if (diff > Math.PI / 2 || diff < -Math.PI / 2) {
+          b += Math.PI;
+        }
+        v.setPose(hit.x, hit.z, Vehicle.compassToYaw(b));
+        v.position.y = hit.y;
+        v.mesh.position.y = hit.y;
+        g.lastGroundY = hit.y;
+        g.slewOn = false;
+        g.hud.setStatus('Slew off');
+      }
+    } else {
+      g.slewOn = true;
+      g.hud.setStatus(`SLEW ${SLEW_RATES[g.slewRateIdx]} m/s`);
+    }
+  }
+  if (g.input.consumeSlewFaster()) {
+    g.slewRateIdx = Math.min(g.slewRateIdx + 1, SLEW_RATES.length - 1);
+    g.hud.setStatus(`SLEW ${SLEW_RATES[g.slewRateIdx]} m/s`);
+  }
+  if (g.input.consumeSlewSlower()) {
+    g.slewRateIdx = Math.max(g.slewRateIdx - 1, 0);
+    g.hud.setStatus(`SLEW ${SLEW_RATES[g.slewRateIdx]} m/s`);
   }
 }
