@@ -25,7 +25,7 @@ import { QUALITY, loadQualityLevel, saveQualityLevel, type QualityLevel, type Qu
 import { TextureLibrary } from './visuals/TextureLibrary';
 import { Splash } from './visuals/Splash';
 import { routeProgress, clearRoute, nav, setRoute } from './nav/route';
-import { handlePanelKeys, handleSimSpeedKeys, handleSlewKeys, updateNavHud, updateDrivePanel, updateHints } from './gameFrame';
+import { handlePanelKeys, handleSimSpeedKeys, handleSlewKeys, updateNavHud, updateDrivePanel, updateHints, updateTelemetryAndMinimap } from './gameFrame';
 import { DrivePanel } from './ui/DrivePanel';
 import { NavScreen } from './ui/NavScreen';
 import { AutoDriver, AP_PROFILES, limitKmh } from './nav/autopilot';
@@ -76,8 +76,8 @@ export class Game {
   private chase: ChaseCamera;
   input = new Input();
   hud: HUD;
-  private minimap: Minimap;
-  private telemetryPlus: TelemetryPlus;
+  minimap: Minimap;
+  telemetryPlus: TelemetryPlus;
   drivePanel: DrivePanel;
   private navScreen: NavScreen;
   panelAcc = 0;
@@ -903,23 +903,7 @@ export class Game {
       this.hintAcc = 0;
       updateHints(this, dt, v, this.tiles);
     }
-    const showBoost =
-      this.vehicle.spec.id.includes('tdi') || this.vehicle.spec.id.includes('vr6');
-    this.hud.setTelemetry({
-      rpm: this.vehicle.getEngineRpmDisplay(),
-      rpmNorm: this.vehicle.getEngineRpmNorm(),
-      gear: this.vehicle.getGearLabel(),
-      engineName: this.vehicle.spec.variantLabel,
-      throttle: this.vehicle.throttleInput,
-      brake: this.vehicle.brakeInput,
-      boost: this.vehicle.boost,
-      coolant: this.vehicle.coolant,
-      showBoost,
-      ev: this.vehicle.getEvTelemetry(),
-    });
-    this.telemetryPlus.update(dt, this.vehicle);
-
-    this.minimap.draw(lines, this.vehicle.position.x, this.vehicle.position.z, this.vehicle.getCompassHeading(), nav.active ? nav.points : undefined, this.tiles.loadingBounds());
+    updateTelemetryAndMinimap(this, dt, v, this.tiles, lines);
 
     if (!this.recentring && !this.autopilotOn && !this.slewOn && Math.abs(this.vehicle.speed) < 0.5 && this.tiles.pendingTiles() === 0 && Math.hypot(this.vehicle.position.x, this.vehicle.position.z) > RECENTRE_M) {
       window.setTimeout(() => void this.recentreWorld(), 0);

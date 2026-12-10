@@ -2,17 +2,22 @@ import type { Input } from './input/Input';
 import type { HUD } from './ui/HUD';
 import type { DrivePanel } from './ui/DrivePanel';
 import type { Vehicle } from './vehicles/Vehicle';
+import type { TileManager } from './map/TileManager';
 import { nav, routeProgress, clearRoute } from './nav/route';
-import { TileManager, type SurfaceSample } from './map/TileManager';
+import { type SurfaceSample } from './map/TileManager';
 import { AP_PROFILES, type AutoDriver } from './nav/autopilot';
 import { COMPOUNDS } from './tuning/compounds';
 import { loadSettings } from './save/settings';
 import { Environment } from './weather/Environment';
+import type { TelemetryPlus } from './ui/TelemetryPlus';
+import type { Minimap } from './ui/Minimap';
 
 export interface GameFrameHost {
   input: Input;
   hud: HUD;
   drivePanel: DrivePanel;
+  telemetryPlus: TelemetryPlus;
+  minimap: Minimap;
   autopilotOn: boolean;
   simSpeed: number;
   slewOn: boolean;
@@ -192,4 +197,24 @@ export function updateHints(g: GameFrameHost, dt: number, v: Vehicle, tiles: Til
       g.hud.setSideHints(leftName, rightName);
     }
   }
+}
+
+export function updateTelemetryAndMinimap(g: GameFrameHost, dt: number, v: Vehicle, tiles: TileManager, lines: ReturnType<TileManager['getCenterlines']>): void {
+  const showBoost =
+    v.spec.id.includes('tdi') || v.spec.id.includes('vr6');
+  g.hud.setTelemetry({
+    rpm: v.getEngineRpmDisplay(),
+    rpmNorm: v.getEngineRpmNorm(),
+    gear: v.getGearLabel(),
+    engineName: v.spec.variantLabel,
+    throttle: v.throttleInput,
+    brake: v.brakeInput,
+    boost: v.boost,
+    coolant: v.coolant,
+    showBoost,
+    ev: v.getEvTelemetry(),
+  });
+  g.telemetryPlus.update(dt, v);
+
+  g.minimap.draw(lines, v.position.x, v.position.z, v.getCompassHeading(), nav.active ? nav.points : undefined, tiles.loadingBounds());
 }
