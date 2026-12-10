@@ -3,7 +3,11 @@ import type { HUD } from './ui/HUD';
 import type { DrivePanel } from './ui/DrivePanel';
 import { nav, routeProgress, clearRoute } from './nav/route';
 import { Vehicle } from './vehicles/Vehicle';
-import type { TileManager } from './map/TileManager';
+import type { TileManager, SurfaceSample } from './map/TileManager';
+import { AP_PROFILES, type AutoDriver } from './nav/autopilot';
+import { COMPOUNDS } from './tuning/compounds';
+import { loadSettings } from './save/settings';
+import { Environment } from './weather/Environment';
 
 export interface GameFrameHost {
   input: Input;
@@ -19,6 +23,9 @@ export interface GameFrameHost {
   candFor: number;
   offRouteFor: number;
   lastRerouteAt: number;
+  env: Environment;
+  panelAcc: number;
+  autoDriver: AutoDriver;
   toggleAutopilot(): void;
   cycleAutopilotProfile(): void;
 }
@@ -130,5 +137,26 @@ export function updateNavHud(g: GameFrameHost, v: Vehicle, tiles: TileManager, d
         g.hud.setStatus('Arrived — autopilot off');
       }
     }
+  }
+}
+
+export function updateDrivePanel(g: GameFrameHost, dt: number, v: Vehicle, tiles: TileManager, surface: SurfaceSample): void {
+  g.hud.setAssists(v.getAssistFlags());
+  g.hud.setTyreTemps(v.sim.wheels.map((w) => w.tempC), COMPOUNDS[v.compoundId as keyof typeof COMPOUNDS]?.label ?? v.compoundId, loadSettings().units.temp);
+  g.hud.setSurface(surface.label, surface.grip);
+  g.hud.setTime(g.env.getTimeLabel(), g.env.timePaused, g.env.getDayLengthMinutes());
+  g.panelAcc += dt;
+  if (g.panelAcc >= 0.25 && g.drivePanel.isOpen()) {
+    g.panelAcc = 0;
+    const left = nav.active ? nav.cum[nav.cum.length - 1] - nav.cum[nav.lastIndex] : 0;
+    g.drivePanel.update({
+      stats: [
+        Math.round(v.getSpeedKmh()) + ' km/h · gear ' + v.getGearLabel(),
+        'Sim speed ' + g.simSpeed + '× · map tiles loading ' + tiles.pendingTiles(),
+      ],
+      navText: nav.active ? 'To ' + nav.destLabel + ': ' + (left / 1000).toFixed(1) + ' km left' : 'No route',
+      autopilotOn: g.autopilotOn,
+      profileLabel: AP_PROFILES[g.autoDriver.profile].label,
+    });
   }
 }

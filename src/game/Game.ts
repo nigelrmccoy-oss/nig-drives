@@ -16,7 +16,6 @@ import type { TransmissionMode } from './vehicles/Transmission';
 import type { CarBuild } from './tuning/CarBuild';
 import { stockBuild } from './tuning/CarBuild';
 import { piBadge, ratePi } from './tuning/piRating';
-import { COMPOUNDS } from './tuning/compounds';
 import { loadSettings, saveSettings } from './save/settings';
 import { Environment, WEATHER_LABELS } from './weather/Environment';
 import { PostFX } from './visuals/PostFX';
@@ -26,7 +25,7 @@ import { QUALITY, loadQualityLevel, saveQualityLevel, type QualityLevel, type Qu
 import { TextureLibrary } from './visuals/TextureLibrary';
 import { Splash } from './visuals/Splash';
 import { routeProgress, clearRoute, nav, setRoute } from './nav/route';
-import { handlePanelKeys, handleSimSpeedKeys, handleSlewKeys, updateNavHud } from './gameFrame';
+import { handlePanelKeys, handleSimSpeedKeys, handleSlewKeys, updateNavHud, updateDrivePanel } from './gameFrame';
 import { DrivePanel } from './ui/DrivePanel';
 import { NavScreen } from './ui/NavScreen';
 import { AutoDriver, AP_PROFILES, limitKmh } from './nav/autopilot';
@@ -81,8 +80,8 @@ export class Game {
   private telemetryPlus: TelemetryPlus;
   drivePanel: DrivePanel;
   private navScreen: NavScreen;
-  private panelAcc = 0;
-  private env: Environment;
+  panelAcc = 0;
+  env: Environment;
   private loadingEl: HTMLElement;
   private vehicle: Vehicle | null = null;
   private tiles: TileManager | null = null;
@@ -127,7 +126,7 @@ export class Game {
   private recentring = false;
   private stopDoneId = -1;
   private stopWaitS = 0;
-  private autoDriver = new AutoDriver();
+  autoDriver = new AutoDriver();
   constructor(parent: HTMLElement) {
     this.slewRateIdx = Math.min(Math.max(0, this.slewRateIdx), SLEW_RATES.length - 1);
     this.quality = QUALITY[loadQualityLevel()];
@@ -893,24 +892,7 @@ export class Game {
 
     this.hud.setSpeed(this.vehicle.getSpeedKmh());
     updateNavHud(this, this.vehicle, this.tiles, dt);
-    this.hud.setAssists(this.vehicle.getAssistFlags());
-    this.hud.setTyreTemps(v.sim.wheels.map((w) => w.tempC), COMPOUNDS[v.compoundId as keyof typeof COMPOUNDS]?.label ?? v.compoundId, loadSettings().units.temp);
-    this.hud.setSurface(surface.label, surface.grip);
-    this.hud.setTime(this.env.getTimeLabel(), this.env.timePaused, this.env.getDayLengthMinutes());
-    this.panelAcc += dt;
-    if (this.panelAcc >= 0.25 && this.drivePanel.isOpen()) {
-      this.panelAcc = 0;
-      const left = nav.active ? nav.cum[nav.cum.length - 1] - nav.cum[nav.lastIndex] : 0;
-      this.drivePanel.update({
-        stats: [
-          Math.round(this.vehicle.getSpeedKmh()) + ' km/h · gear ' + this.vehicle.getGearLabel(),
-          'Sim speed ' + this.simSpeed + '× · map tiles loading ' + this.tiles.pendingTiles(),
-        ],
-        navText: nav.active ? 'To ' + nav.destLabel + ': ' + (left / 1000).toFixed(1) + ' km left' : 'No route',
-        autopilotOn: this.autopilotOn,
-        profileLabel: AP_PROFILES[this.autoDriver.profile].label,
-      });
-    }
+    updateDrivePanel(this, dt, v, this.tiles, surface);
     this.lastDriveAcc += dt;
     if (this.lastDriveAcc >= 10) {
       this.lastDriveAcc = 0;
