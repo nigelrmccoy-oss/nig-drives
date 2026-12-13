@@ -5,7 +5,10 @@ import { type Minimap } from './ui/Minimap';
 import { type DrivePanel } from './ui/DrivePanel';
 import { type AutoDriver, AP_PROFILES } from './nav/autopilot';
 import { nav, setRoute } from './nav/route';
-import { geocode, fetchRoute, hasTomTomKey } from './nav/tomtom';
+import { geoKey, routeKey, getCachedGeocode, putCachedGeocode, getCachedRoute, putCachedRoute, type RouteCacheEntry } from './nav/navCache';
+import { geocode as overpassGeocode, nominatimSearch } from './nav/overpassSearch';
+import { fetchOsmRoute } from './nav/osmRoute';
+import { geocode as tomtomGeocode, fetchRoute, hasTomTomKey } from './nav/tomtom';
 import { nearestPlace } from './cities';
 import { saveSettings } from './save/settings';
 
@@ -24,27 +27,46 @@ export interface GameNavHost {
   saveLastDrive(): void;
 }
 
-/** v1.7 playtest: geocode near the car, route with TomTom, show it on the HUD and minimap. */
+/** Plan a route: geocode (cache, Overpass, Nominatim, TomTom if keyed), route (cache, local router, TomTom if keyed), show it on the HUD and minimap. */
 export async function planRoute(game: GameNavHost, query: string): Promise<void> {
   const v = game.vehicle;
   const tiles = game.tiles;
   if (!v || !tiles) return;
-  if (!hasTomTomKey()) {
-    game.hud.setStatus('Navigation needs VITE_TOMTOM_API_KEY in .env.local');
-    return;
-  }
   try {
     const here = tiles.origin.toLatLon(v.position.x, v.position.z);
     game.hud.setStatus('Finding ' + query + '…');
-    const hits = await geocode(query, here);
-    if (!hits.length) {
-      game.hud.setStatus('No address found near you, try adding the city');
-      return;
+    const gk = geoKey(query, here);
+    const cachedGeo = await getCachedGeocode(gk);
+    let dest: { lat: number; lon: number };
+    let destLabel: string;
+    if (cachedGeo && cachedGeo.hits.length > 0) {
+      dest = { lat: cachedGeo.hits[0].lat, lon: cachedGeo.hits[0].lon };
+      destLabel = cachedGeo.hits[0].display_name;
+    } else {
+      let hits: { lat: number; lon: number; label: string }[] = await overpassGeocode(query, here);
+      if (!hits.length) hits = await nominatimSearch(query);
+      if (!hits.length && hasTomTomKey()) hits = await tomtomGeocode(query, here);
+      if (!hits.length) {
+        game.hud.setStatus('No address found near you, try adding the city');
+        return;
+      }
+      dest = { lat: hits[0].lat, lon: hits[0].lon };
+      destLabel = hits[0].label;
+      await putCachedGeocode(gk, { fmt: 'geo:v1', hits: hits.map((h) => ({ lat: h.lat, lon: h.lon, display_name: h.label })) });
     }
-    const dest = hits[0];
-    const route = await fetchRoute(here, dest);
+    const rk = routeKey(here, { lat: dest.lat, lon: dest.lon });
+    let route: RouteCacheEntry | null = await getCachedRoute(rk);
+    if (!route) {
+      const live = (await fetchOsmRoute(here, { lat: dest.lat, lon: dest.lon })) ?? (hasTomTomKey() ? await fetchRoute(here, { lat: dest.lat, lon: dest.lon }) : null);
+      if (!live) {
+        game.hud.setStatus('Router not up yet (local Valhalla)');
+        return;
+      }
+      route = { ...live, fmt: 'route:v1', destLabel };
+      await putCachedRoute(rk, route);
+    }
     if (!route || route.points.length < 2) {
-      game.hud.setStatus('No route to ' + dest.label);
+      game.hud.setStatus('No route to ' + destLabel);
       return;
     }
     if (game.tiles !== tiles) return;
@@ -54,16 +76,12 @@ export async function planRoute(game: GameNavHost, query: string): Promise<void>
         return { x: l.x, z: l.z };
       }),
       route.instructions,
-      dest.label,
+      route.destLabel,
     );
     tiles.prefetchRoute(nav.points);
-    game.hud.setStatus('Route to ' + dest.label + ': ' + (route.lengthM / 1000).toFixed(1) + ' km · O for autopilot');
+    game.hud.setStatus('Route to ' + route.destLabel + ': ' + (route.lengthM / 1000).toFixed(1) + ' km · O for autopilot');
   } catch (err) {
-    if (!hasTomTomKey()) {
-      game.hud.setStatus('Navigation needs VITE_TOMTOM_API_KEY in .env.local');
-    } else {
-      game.hud.setStatus('Route unavailable (offline?)');
-    }
+    game.hud.setStatus('Route unavailable (offline?)');
   }
 }
 
