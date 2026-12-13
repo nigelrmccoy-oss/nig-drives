@@ -1,5 +1,4 @@
 import * as THREE from 'three';
-import { SatelliteImagery } from './map/SatelliteImagery';
 import { ChaseCamera } from './camera/ChaseCamera';
 import { getCityById, nearestPlace } from './cities';
 import { Input } from './input/Input';
@@ -25,7 +24,7 @@ import { QUALITY, loadQualityLevel, saveQualityLevel, type QualityLevel, type Qu
 import { TextureLibrary } from './visuals/TextureLibrary';
 import { Splash } from './visuals/Splash';
 import { routeProgress, clearRoute, nav, setRoute } from './nav/route';
-import { handlePanelKeys, handleSimSpeedKeys, handleSlewKeys, updateNavHud, updateDrivePanel, updateHints, updateTelemetryAndMinimap } from './gameFrame';
+import { handleToggleKeys, handlePanelKeys, handleSimSpeedKeys, handleSlewKeys, updateNavHud, updateDrivePanel, updateHints, updateTelemetryAndMinimap } from './gameFrame';
 import { DrivePanel } from './ui/DrivePanel';
 import { NavScreen } from './ui/NavScreen';
 import { AutoDriver, AP_PROFILES, limitKmh } from './nav/autopilot';
@@ -73,7 +72,7 @@ export class Game {
   private renderer: THREE.WebGLRenderer;
   private scene: THREE.Scene;
   private camera: THREE.PerspectiveCamera;
-  private chase: ChaseCamera;
+  chase: ChaseCamera;
   input = new Input();
   hud: HUD;
   minimap: Minimap;
@@ -97,7 +96,7 @@ export class Game {
   lastGroundY = 0;
   private hintT = -1;
   private eventRun: EventRun | null = null;
-  private aerialAutoDone = false;
+  aerialAutoDone = false;
   /** v1.3.4 water stop: time in water, last dry on-road pose, splash. */
   private waterTime = 0;
   private lastDry: { x: number; z: number; y: number; heading: number } | null = null;
@@ -219,7 +218,7 @@ export class Game {
   }
 
   /** v1.4.0 M9: assist switches from the start menu or the HUD panel (F1); remembered. */
-  private applyAssists(a: AssistPrefs): void {
+  applyAssists(a: AssistPrefs): void {
     saveAssistPrefs(a);
     this.vehicle?.setAssistsEnabled(a);
     this.hud.setAssistSwitches(a);
@@ -600,7 +599,7 @@ export class Game {
     });
   }
 
-  private cycleWeather(): void {
+  cycleWeather(): void {
     const w = this.env.cycleWeather();
     this.tiles?.setWeatherSurface(w);
     this.hud.setWeather(w);
@@ -609,7 +608,7 @@ export class Game {
     );
   }
 
-  private cycleTime(): void {
+  cycleTime(): void {
     this.env.cycleTimePreset();
     this.hud.setTime(this.env.getTimeLabel(), this.env.timePaused, this.env.getDayLengthMinutes());
   }
@@ -666,41 +665,7 @@ export class Game {
       this.raf = requestAnimationFrame(this.frame);
       return;
     }
-    if (this.input.consumeCameraToggle()) {
-      this.chase.toggle();
-      this.hud.setCameraMode(this.chase.mode);
-    }
-    if (!this.aerialAutoDone && this.tiles.sat.available) {
-      this.aerialAutoDone = true;
-      if (loadSettings().aerialOnStart && !this.tiles.sat.enabled) {
-        this.tiles.sat.setEnabled(true);
-        this.hud.setImageryAttribution(this.tiles.sat.attribution);
-      }
-    }
-    if (this.input.consumeImageryToggle()) {
-      const sat = this.tiles.sat;
-      if (!sat.available) {
-        this.hud.setStatus(SatelliteImagery.token() ? 'Satellite imagery unavailable (offline or key rejected)' : 'Aerial imagery: no Ontario coverage here and no VITE_CESIUM_ION_TOKEN in .env.local');
-      } else {
-        sat.setEnabled(!sat.enabled);
-        this.hud.setImageryAttribution(sat.enabled ? sat.attribution : '');
-        this.hud.setStatus(sat.enabled ? 'Aerial ground on (no labels)' : 'Aerial ground off');
-      }
-    }
-    if (this.input.consumeWeatherCycle()) this.cycleWeather();
-    if (this.input.consumeTimeCycle()) this.cycleTime();
-    if (this.input.consumeTimePause()) {
-      this.env.toggleTimePause();
-      this.hud.setTime(this.env.getTimeLabel(), this.env.timePaused, this.env.getDayLengthMinutes());
-    }
-    if (this.input.consumeAssistToggle()) {
-      // v1.4.1: F1 = all assists off, or all back on if any is off; the panel stays on the HUD button.
-      const cur = loadAssistPrefs();
-      const anyOn = cur.abs || cur.tcs || cur.stability;
-      this.applyAssists({ abs: !anyOn, tcs: !anyOn, stability: !anyOn });
-    }
-    if (this.input.consumeTelemetryPlus()) this.telemetryPlus.toggle();
-    if (this.input.consumeMapToggle()) this.minimap.toggle();
+    handleToggleKeys(this, this.tiles);
     if (this.hintT >= 0) {
       const prev = this.hintT;
       this.hintT += dt;

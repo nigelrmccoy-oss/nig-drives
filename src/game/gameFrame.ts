@@ -11,6 +11,9 @@ import { loadSettings } from './save/settings';
 import { Environment } from './weather/Environment';
 import type { TelemetryPlus } from './ui/TelemetryPlus';
 import type { Minimap } from './ui/Minimap';
+import type { ChaseCamera } from './camera/ChaseCamera';
+import { SatelliteImagery } from './map/SatelliteImagery';
+import { loadAssistPrefs, type AssistPrefs } from './ui/assistPrefs';
 
 export interface GameFrameHost {
   input: Input;
@@ -33,6 +36,11 @@ export interface GameFrameHost {
   autoDriver: AutoDriver;
   lastDriveAcc: number;
   hintAcc: number;
+  chase: ChaseCamera;
+  aerialAutoDone: boolean;
+  cycleWeather(): void;
+  cycleTime(): void;
+  applyAssists(a: AssistPrefs): void;
   toggleAutopilot(): void;
   cycleAutopilotProfile(): void;
   saveLastDrive(): void;
@@ -217,4 +225,42 @@ export function updateTelemetryAndMinimap(g: GameFrameHost, dt: number, v: Vehic
   g.telemetryPlus.update(dt, v);
 
   g.minimap.draw(lines, v.position.x, v.position.z, v.getCompassHeading(), nav.active ? nav.points : undefined, tiles.loadingBounds());
+}
+
+export function handleToggleKeys(g: GameFrameHost, tiles: TileManager): void {
+  if (g.input.consumeCameraToggle()) {
+    g.chase.toggle();
+    g.hud.setCameraMode(g.chase.mode);
+  }
+  if (!g.aerialAutoDone && tiles.sat.available) {
+    g.aerialAutoDone = true;
+    if (loadSettings().aerialOnStart && !tiles.sat.enabled) {
+      tiles.sat.setEnabled(true);
+      g.hud.setImageryAttribution(tiles.sat.attribution);
+    }
+  }
+  if (g.input.consumeImageryToggle()) {
+    const sat = tiles.sat;
+    if (!sat.available) {
+      g.hud.setStatus(SatelliteImagery.token() ? 'Satellite imagery unavailable (offline or key rejected)' : 'Aerial imagery: no Ontario coverage here and no VITE_CESIUM_ION_TOKEN in .env.local');
+    } else {
+      sat.setEnabled(!sat.enabled);
+      g.hud.setImageryAttribution(sat.enabled ? sat.attribution : '');
+      g.hud.setStatus(sat.enabled ? 'Aerial ground on (no labels)' : 'Aerial ground off');
+    }
+  }
+  if (g.input.consumeWeatherCycle()) g.cycleWeather();
+  if (g.input.consumeTimeCycle()) g.cycleTime();
+  if (g.input.consumeTimePause()) {
+    g.env.toggleTimePause();
+    g.hud.setTime(g.env.getTimeLabel(), g.env.timePaused, g.env.getDayLengthMinutes());
+  }
+  if (g.input.consumeAssistToggle()) {
+    // v1.4.1: F1 = all assists off, or all back on if any is off; the panel stays on the HUD button.
+    const cur = loadAssistPrefs();
+    const anyOn = cur.abs || cur.tcs || cur.stability;
+    g.applyAssists({ abs: !anyOn, tcs: !anyOn, stability: !anyOn });
+  }
+  if (g.input.consumeTelemetryPlus()) g.telemetryPlus.toggle();
+  if (g.input.consumeMapToggle()) g.minimap.toggle();
 }
