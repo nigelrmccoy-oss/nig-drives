@@ -78,7 +78,7 @@ export class Game {
   minimap: Minimap;
   telemetryPlus: TelemetryPlus;
   drivePanel: DrivePanel;
-  private navScreen: NavScreen;
+  navScreen: NavScreen;
   panelAcc = 0;
   env: Environment;
   private loadingEl: HTMLElement;

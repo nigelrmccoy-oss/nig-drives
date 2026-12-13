@@ -5,13 +5,14 @@ import type { Vehicle } from './vehicles/Vehicle';
 import type { TileManager } from './map/TileManager';
 import { nav, routeProgress, clearRoute } from './nav/route';
 import { type SurfaceSample } from './map/TileManager';
-import { AP_PROFILES, type AutoDriver } from './nav/autopilot';
+import { AP_PROFILES, limitKmh, type AutoDriver } from './nav/autopilot';
 import { COMPOUNDS } from './tuning/compounds';
 import { loadSettings } from './save/settings';
 import { Environment } from './weather/Environment';
 import type { TelemetryPlus } from './ui/TelemetryPlus';
 import type { Minimap } from './ui/Minimap';
 import type { ChaseCamera } from './camera/ChaseCamera';
+import type { NavScreen } from './ui/NavScreen';
 import { SatelliteImagery } from './map/SatelliteImagery';
 import { loadAssistPrefs, type AssistPrefs } from './ui/assistPrefs';
 
@@ -37,6 +38,7 @@ export interface GameFrameHost {
   lastDriveAcc: number;
   hintAcc: number;
   chase: ChaseCamera;
+  navScreen: NavScreen;
   aerialAutoDone: boolean;
   cycleWeather(): void;
   cycleTime(): void;
@@ -154,6 +156,25 @@ export function updateNavHud(g: GameFrameHost, v: Vehicle, tiles: TileManager, d
       }
     }
   }
+  const prog2 = routeProgress(v.position.x, v.position.z);
+  const limitHit = tiles.roadIndex.nearest(v.position.x, v.position.z, 12);
+  g.navScreen.update({
+    x: v.position.x,
+    z: v.position.z,
+    heading: v.getCompassHeading(),
+    speedKmh: v.getSpeedKmh(),
+    lines: [tiles.getCenterlines()],
+    route: nav.active ? nav.points : null,
+    fromIndex: nav.lastIndex,
+    dest: nav.destLabel,
+    next: prog2 ? prog2.nextText : '',
+    nextM: prog2 ? prog2.distToNextM : 0,
+    remainingM: prog2 ? prog2.remainingM : 0,
+    etaS: prog2 ? prog2.remainingM / Math.max(5, v.speed) : 0,
+    street,
+    limitKmh: limitHit ? limitKmh(limitHit.line.highway, limitHit.line.spec?.maxKmh) : null,
+    autopilot: g.autopilotOn ? 'Autopilot: ' + AP_PROFILES[g.autoDriver.profile].label : '',
+  });
 }
 
 export function updateDrivePanel(g: GameFrameHost, dt: number, v: Vehicle, tiles: TileManager, surface: SurfaceSample): void {
