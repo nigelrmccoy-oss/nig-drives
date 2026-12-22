@@ -1,13 +1,14 @@
 import { loadCareer, CLASS_ORDER, carPrice, buyCar, type CareerDoc } from '../career/career';
 import { EVENTS } from '../career/events';
-import { VEHICLE_SPECS, PACK_VEHICLE_IDS } from '../vehicles/Vehicle';
+import { VEHICLE_SPECS, PACK_VEHICLE_IDS, type VehicleId } from '../vehicles/Vehicle';
 import { physicsSpecFor } from '../physics/deriveSpec';
 import { ratePi, type PiResult } from '../tuning/piRating';
 
 export class CareerMenu {
   private root: HTMLElement;
   private car = '';
-  onDrive: ((vehicleId: string, eventId: string) => void) | null = null;
+  onDrive: ((vehicleId: VehicleId, eventId: string) => void) | null = null;
+  onBack: (() => void) | null = null;
 
   constructor(parent: HTMLElement) {
     this.root = document.createElement('div');
@@ -53,7 +54,10 @@ export class CareerMenu {
       else alert(res.error);
       this.render();
     }));
-    this.root.querySelector('#career-close')?.addEventListener('click', () => this.hide());
+    this.root.querySelector('#career-close')?.addEventListener('click', () => {
+      this.hide();
+      this.onBack?.();
+    });
   }
 
   private eventsHtml(c: CareerDoc): string {
