@@ -11,6 +11,8 @@ import { fetchOsmRoute } from './nav/osmRoute';
 import { geocode as tomtomGeocode, fetchRoute, hasTomTomKey } from './nav/tomtom';
 import { nearestPlace } from './cities';
 import { saveSettings } from './save/settings';
+import { CROSSINGS } from './nav/crossings';
+import { loadCrossing } from './nav/crossings';
 
 export interface GameNavHost {
   vehicle: Vehicle | null;
@@ -54,10 +56,15 @@ export async function planRoute(game: GameNavHost, query: string): Promise<void>
       destLabel = hits[0].label;
       await putCachedGeocode(gk, { fmt: 'geo:v1', hits: hits.map((h) => ({ lat: h.lat, lon: h.lon, display_name: h.label })) });
     }
-    const rk = routeKey(here, { lat: dest.lat, lon: dest.lon });
+    let via: { lat: number; lon: number }[] | undefined;
+    const crossing = loadCrossing();
+    if (crossing) {
+      via = [{ lat: CROSSINGS[crossing].lat, lon: CROSSINGS[crossing].lon }];
+    }
+    const rk = routeKey(here, { lat: dest.lat, lon: dest.lon }, via);
     let route: RouteCacheEntry | null = await getCachedRoute(rk);
     if (!route) {
-      const live = (await fetchOsmRoute(here, { lat: dest.lat, lon: dest.lon })) ?? (hasTomTomKey() ? await fetchRoute(here, { lat: dest.lat, lon: dest.lon }) : null);
+      const live = (await fetchOsmRoute(here, { lat: dest.lat, lon: dest.lon }, via)) ?? (hasTomTomKey() ? await fetchRoute(here, { lat: dest.lat, lon: dest.lon }) : null);
       if (!live) {
         game.hud.setStatus('Router not up yet (local Valhalla)');
         return;
@@ -66,7 +73,9 @@ export async function planRoute(game: GameNavHost, query: string): Promise<void>
       await putCachedRoute(rk, route);
     }
     if (!route || route.points.length < 2) {
-      game.hud.setStatus('No route to ' + destLabel);
+      const crossingName = crossing ? CROSSINGS[crossing].label : undefined;
+      const status = crossingName ? `Route to ${route.destLabel} via ${crossingName}` : `Route to ${route.destLabel}`;
+      game.hud.setStatus(status);
       return;
     }
     if (game.tiles !== tiles) return;

@@ -190,7 +190,13 @@ export class Game {
       },
     }, this.minimap.getSize());
 
-    this.navScreen = new NavScreen(parent);
+    this.navScreen = new NavScreen(parent, {
+      onCrossingChange: () => {
+        if (nav.active && this.lastOpts?.destQuery) {
+          void this.planRoute(this.lastOpts.destQuery);
+        }
+      },
+    });
     this.loadingEl = document.createElement('div');
     this.loadingEl.id = 'loading-overlay';
     this.loadingEl.innerHTML = `<div class="spinner"></div><div id="loading-text">Loading OpenStreetMap roads…</div>`;
