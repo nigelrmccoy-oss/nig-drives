@@ -573,6 +573,21 @@ export class StartMenu {
     return this.root.classList.contains('hidden');
   }
 
+  currentSelection(): StartSelection {
+    const destInput = this.root.querySelector('#dest-input') as HTMLInputElement;
+    return {
+      vehicle: this.vehicle,
+      cityId: this.cityId,
+      transmission: this.vehicleClass === 'ev' ? 'auto' : this.transmission,
+      quality: this.quality,
+      assists: { ...this.assists },
+      build: this.persistBuildForVehicle(this.vehicle),
+      startMode: this.startMode === 'continue' ? 'city' : this.startMode,
+      at: this.startMode === 'continue' ? loadSettings().lastDrive : undefined,
+      destQuery: destInput.value.trim() || undefined,
+    };
+  }
+
   private showPreview(): void {
     const c = this.root.querySelector<HTMLCanvasElement>('#car-preview');
     if (c && !this.isHidden()) this.preview.show(c, this.vehicle);
