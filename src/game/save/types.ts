@@ -132,4 +132,6 @@ export interface GlobalSettings {
   aerialOnStart?: boolean;
   /** v1.7: first-drive hints already shown. */
   firstDriveHintsDone?: boolean;
+  /** v1.7: when true, the driven car uses a fuel tank or battery and can run out; default false. */
+  realisticFuel?: boolean;
 }

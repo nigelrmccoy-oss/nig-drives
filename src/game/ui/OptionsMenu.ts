@@ -110,6 +110,7 @@ export class OptionsMenu {
         <p class="hint-line">Real OSM roads and open elevation stay until you clear them. Browser quota applies. Imagery uses HTTP caching only.</p>
         <div class="choice-row"><button type="button" class="choice ${s.aerialOnStart ? 'selected' : ''}" data-aerial="1"><strong>Aerial on at start</strong><span>Ontario imagery or Bing via Cesium ion</span></button><button type="button" class="choice ${s.aerialOnStart ? '' : 'selected'}" data-aerial="0"><strong>Aerial off at start</strong><span>I toggles it while driving</span></button></div>
         <button type="button" id="opt-clear-map">Clear map cache…</button>
+        <div class="choice-row"><button type="button" class="choice ${s.realisticFuel ? 'selected' : ''}" data-realistic-fuel="1"><strong>Realistic fuel/charge</strong><span>Tank or battery from real specs (ESTIMATE if unsourced); running out stops the car; refuel/recharge at mapped stations.</span></button><button type="button" class="choice ${s.realisticFuel ? '' : 'selected'}" data-realistic-fuel="0"><strong>Unlimited fuel</strong><span>Never run out</span></button></div>
         ${hasDiskCache() ? `<div class="choice-row" id="opt-map-cap">${[8, 16, 32, 64, 0].map((gb) => `<button type="button" class="choice ${(s.mapCapGb ?? 16) === gb ? 'selected' : ''}" data-mapcap="${gb}"><strong>${gb === 0 ? 'Unlimited' : gb + ' GB'}</strong><span>Disk limit</span></button>`).join('')}</div>` : ''}
         <div class="section-label" id="opt-section-keyboard" tabindex="-1">Key binds (click, then press a key)</div>
         <div class="choice-row variants pack-list" id="opt-binds">
@@ -164,6 +165,12 @@ export class OptionsMenu {
     this.root.querySelectorAll('[data-aerial]').forEach((btn) => {
       btn.addEventListener('click', () => {
         saveSettings({ aerialOnStart: (btn as HTMLElement).dataset.aerial === '1' });
+        this.render();
+      });
+    });
+    this.root.querySelectorAll('[data-realistic-fuel]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        saveSettings({ realisticFuel: (btn as HTMLElement).dataset.realisticFuel === '1' });
         this.render();
       });
     });
