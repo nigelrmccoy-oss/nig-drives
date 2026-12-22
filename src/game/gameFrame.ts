@@ -48,18 +48,23 @@ export interface GameFrameHost {
   saveLastDrive(): void;
 }
 
+let simSpeedCap = 16;
+
 export function handlePanelKeys(g: GameFrameHost): void {
   if (g.input.consumePanelToggle()) g.drivePanel.toggle();
   if (g.input.consumeAutopilotToggle()) {
     g.toggleAutopilot();
-    if (!g.autopilotOn) g.simSpeed = Math.min(g.simSpeed, 16);
+    if (!g.autopilotOn) {
+      simSpeedCap = 16;
+      g.simSpeed = Math.min(g.simSpeed, simSpeedCap);
+    }
   }
   if (g.input.consumeAutopilotProfile()) g.cycleAutopilotProfile();
 }
 
 export function handleSimSpeedKeys(g: GameFrameHost): void {
   if (g.input.consumeSimFaster()) {
-    g.simSpeed = Math.min(g.simSpeed * 2, g.autopilotOn && nav.active ? 64 : 16);
+    g.simSpeed = Math.min(g.simSpeed * 2, g.autopilotOn && nav.active ? simSpeedCap : 16);
     g.hud.setStatus(`Sim speed ${g.simSpeed}×`);
   }
   if (g.input.consumeSimSlower()) {
@@ -153,6 +158,21 @@ export function updateNavHud(g: GameFrameHost, v: Vehicle, tiles: TileManager, d
       if (g.autopilotOn && v.speed < 1) {
         g.autopilotOn = false;
         g.hud.setStatus('Arrived — autopilot off');
+      }
+    }
+    // Update sim speed cap based on remaining distance
+    if (nav.active && nav.cum.length > 0) {
+      const remainingM = nav.cum[nav.cum.length - 1] - nav.cum[nav.lastIndex];
+      if (g.autopilotOn) {
+        if (remainingM > 50000) {
+          simSpeedCap = 256;
+        } else if (remainingM < 20000) {
+          simSpeedCap = 64;
+          if (g.simSpeed > simSpeedCap) g.simSpeed = simSpeedCap;
+        }
+      } else {
+        simSpeedCap = 16;
+        if (g.simSpeed > simSpeedCap) g.simSpeed = simSpeedCap;
       }
     }
   }
