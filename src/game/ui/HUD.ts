@@ -61,6 +61,7 @@ export class HUD {
   private telemPower: HTMLElement;
   private telemRegen: HTMLElement;
   private telemBattery: HTMLElement;
+  private energyEl: HTMLElement;
   private navEl: HTMLElement;
   private guideEl: HTMLElement;
   private hintsEl: HTMLElement;
@@ -126,6 +127,7 @@ export class HUD {
           <div class="speedo-nav" id="hud-nav" style="font-size:12px;opacity:.85;white-space:nowrap"></div>
           <div class="speedo-guide" id="hud-guide" style="font-size:12px;max-width:260px;white-space:normal" hidden></div>
           <div class="speedo-hints" id="hud-hints" style="font-size:11px;opacity:.8"></div>
+          <div class="speedo-energy" id="hud-energy" style="font-size:11px;opacity:.8;display:none"></div>
           <div class="speedo-route" id="hud-route" hidden>
             <div class="route-dest" id="route-dest"></div>
             <div class="route-next" id="route-next"></div>
@@ -176,6 +178,7 @@ export class HUD {
     this.telemPower = this.root.querySelector('#telem-power')!;
     this.telemRegen = this.root.querySelector('#telem-regen')!;
     this.telemBattery = this.root.querySelector('#telem-battery')!;
+    this.energyEl = this.root.querySelector('#hud-energy')!;
     this.navEl = this.root.querySelector('#hud-nav')!;
     this.guideEl = this.root.querySelector('#hud-guide')!;
     this.hintsEl = this.root.querySelector('#hud-hints')!;
@@ -312,6 +315,12 @@ export class HUD {
   setImageryAttribution(text: string): void {
     const el = this.root.querySelector('#hud-sat-attr');
     if (el) el.textContent = text ? ' · ' + text : '';
+  }
+
+  /** Show energy gauge (fuel/battery) near the speedo. */
+  setEnergy(text: string | null): void {
+    this.energyEl.textContent = text ?? '';
+    this.energyEl.style.display = text ? '' : 'none';
   }
 
   setPaused(p: boolean): void {
