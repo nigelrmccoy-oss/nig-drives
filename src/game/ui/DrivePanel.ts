@@ -215,10 +215,19 @@ export class DrivePanel {
     plusBtn.style.padding = '3px 8px';
     plusBtn.style.cursor = 'pointer';
 
+    const fastFwdBtn = document.createElement('button');
+    fastFwdBtn.type = 'button';
+    fastFwdBtn.textContent = 'Fast forward (long drive)';
+    fastFwdBtn.style.margin = '4px 6px 0 0';
+    fastFwdBtn.style.padding = '3px 8px';
+    fastFwdBtn.style.cursor = 'pointer';
+    fastFwdBtn.style.width = '100%';
+
     minusBtn.addEventListener('click', () => actions.simSpeed(-1));
     plusBtn.addEventListener('click', () => actions.simSpeed(1));
+    fastFwdBtn.addEventListener('click', () => actions.simSpeed(1));
 
-    speedSection.append(speedTitle, minusBtn, plusBtn);
+    speedSection.append(speedTitle, minusBtn, plusBtn, fastFwdBtn);
     this.root.append(speedSection);
 
     parent.append(this.root);
