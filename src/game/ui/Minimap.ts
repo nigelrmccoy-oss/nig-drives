@@ -216,6 +216,7 @@ export class Minimap {
     route?: { x: number; z: number }[],
     /** v1.7: tiles still loading, shaded amber. */
     loading?: Array<{ minX: number; minZ: number; maxX: number; maxZ: number }>,
+    stations?: { x: number; z: number; kind: 'fuel' | 'charge'; label: string }[],
   ): void {
     this.px = px;
     this.pz = pz;
@@ -347,6 +348,40 @@ export class Minimap {
     ctx.fillStyle = 'rgba(201, 163, 106, 0.9)';
     ctx.font = 'bold 10px system-ui, sans-serif';
     ctx.fillText('N', s - 16, 14);
+
+    if (stations && stations.length) {
+      ctx.font = '10px system-ui, sans-serif';
+      for (const st of stations) {
+        const sx = toSx(st.x);
+        const sy = toSy(st.z);
+        if (sx < -20 || sy < -20 || sx > s + 20 || sy > s + 20) continue;
+        ctx.fillStyle = st.kind === 'fuel' ? '#4CAF50' : '#2196F3';
+        ctx.beginPath();
+        if (st.kind === 'fuel') {
+          // Pump icon
+          ctx.arc(sx, sy, 4, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#fff';
+          ctx.arc(sx, sy, 2, 0, Math.PI * 2);
+          ctx.fill();
+        } else {
+          // Bolt icon
+          ctx.moveTo(sx - 3, sy);
+          ctx.lineTo(sx + 3, sy);
+          ctx.moveTo(sx, sy - 3);
+          ctx.lineTo(sx, sy + 3);
+          ctx.strokeStyle = '#fff';
+          ctx.lineWidth = 1.5;
+          ctx.stroke();
+        }
+        // Show label if close to view centre
+        const dist = Math.hypot(sx - s / 2, sy - s / 2);
+        if (dist < 20) {
+          ctx.fillStyle = '#e8d5b0';
+          ctx.fillText(st.label, sx + 6, sy + 3);
+        }
+      }
+    }
   }
 
   private showCityAt(canvasX: number, canvasY: number): void {
