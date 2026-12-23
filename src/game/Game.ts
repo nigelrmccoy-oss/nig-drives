@@ -18,6 +18,7 @@ import { stockBuild } from './tuning/CarBuild';
 import { piBadge, ratePi } from './tuning/piRating';
 import { loadSettings, saveSettings } from './save/settings';
 import { Environment, WEATHER_LABELS } from './weather/Environment';
+import { fetchLiveWeather } from './weather/LiveWeather';
 import { PostFX } from './visuals/PostFX';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
@@ -125,6 +126,13 @@ export class Game {
   lastDriveAcc = 0;
   private lastOpts: GameStartOptions | null = null;
   private recentring = false;
+  // Steps 279 + 305: Options clock / live weather state
+  private clockMode: string | null = null;
+  private clockSetMinutes = -1;
+  private clockRealAcc = 0;
+  private liveAcc = 0;
+  private liveFetching = false;
+  private liveGen = 0;
   private stopDoneId = -1;
   private stopWaitS = 0;
   autoDriver = new AutoDriver();
@@ -309,6 +317,13 @@ export class Game {
     this.aerialAutoDone = false;
     this.hintT = loadSettings().firstDriveHintsDone ? -1 : 0;
     this.tiles.setWeatherSurface(this.env.weather);
+    // Steps 279 + 305: observer at the map origin (re-run on recentre/restart), clock + live weather from settings
+    this.env.setObserver(city.lat, city.lon);
+    this.applyClockSettings(0, true);
+    this.liveAcc = 0;
+    this.liveGen++;
+    this.liveFetching = false;
+    this.pollLiveWeather(0, true);
     if (wantsForcedFallback()) {
       this.tiles.setForceOffline(true);
       loadingText.textContent = 'Forced offline roads (?fallback=1)…';
@@ -864,6 +879,8 @@ export class Game {
         fz: camFwdZ,
       },
     );
+    this.applyClockSettings(dt, false);
+    this.pollLiveWeather(dt, false);
     this.env.update(dt, this.vehicle.position.x, this.vehicle.position.z, h);
     const night = this.env.getNightFactor();
     this.vehicle.updateVisuals(dt, night);
@@ -951,6 +968,68 @@ export class Game {
     return y;
   }
 
+
+  /** Step 279: follow the Options clock (cycle = existing day-length cycle, real = wall clock, set = fixed time that keeps running). */
+  private applyClockSettings(dt: number, force: boolean): void {
+    const s = loadSettings();
+    const mode = s.timeMode === 'real' || s.timeMode === 'set' ? s.timeMode : 'cycle';
+    const mins = Number.isFinite(s.setTimeMinutes) ? Math.max(0, Math.min(1439, Math.floor(s.setTimeMinutes!))) : 720;
+    if (mode === 'real') {
+      this.clockRealAcc += dt;
+      if (force || this.clockMode !== 'real' || this.clockRealAcc >= 1) {
+        this.clockRealAcc = 0;
+        this.env.setClock(new Date());
+      }
+    } else if (mode === 'set') {
+      if (force || this.clockMode !== 'set' || this.clockSetMinutes !== mins) {
+        const d = new Date();
+        d.setHours(0, 0, 0, 0);
+        d.setMinutes(mins);
+        this.env.setClock(d);
+        this.clockSetMinutes = mins;
+      }
+    } else if (force || this.clockMode !== 'cycle') {
+      this.env.setClock(null);
+    }
+    this.clockMode = mode;
+  }
+
+  /** Step 305: when Live weather is on, fetch about every 20 minutes (and at start / recentre) and apply; otherwise clear. */
+  private pollLiveWeather(dt: number, force: boolean): void {
+    const on = !!loadSettings().useLiveWeather;
+    if (!on) {
+      if (this.liveAcc >= 0) {
+        this.liveGen++;
+        this.liveFetching = false;
+        this.liveAcc = -1;
+        this.env.setLiveConditions(null);
+      }
+      return;
+    }
+    if (this.liveAcc < 0) {
+      this.liveAcc = 0;
+      force = true;
+    }
+    this.liveAcc += dt;
+    const tiles = this.tiles;
+    if (!tiles || this.liveFetching || (!force && this.liveAcc < 20 * 60)) return;
+    this.liveAcc = 0;
+    this.liveFetching = true;
+    const gen = ++this.liveGen;
+    const v = this.vehicle;
+    const ll = v ? tiles.origin.toLatLon(v.position.x, v.position.z) : tiles.origin.toLatLon(0, 0);
+    void fetchLiveWeather(ll.lat, ll.lon)
+      .then((c) => {
+        if (gen !== this.liveGen) return;
+        this.liveFetching = false;
+        this.env.setLiveConditions(c && loadSettings().useLiveWeather ? c : null);
+      })
+      .catch(() => {
+        if (gen !== this.liveGen) return;
+        this.liveFetching = false;
+        this.env.setLiveConditions(null);
+      });
+  }
   private stopLoop(): void {
     this.running = false;
     cancelAnimationFrame(this.raf);
