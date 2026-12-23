@@ -11,6 +11,7 @@ import { createVehicle } from './vehicles/VehicleFactory';
 import { EngineSound } from './vehicles/EngineSound';
 import { Vehicle } from './vehicles/Vehicle';
 import type { VehicleId } from './vehicles/Vehicle';
+import type { DriverInput } from './input/Input';
 import type { TransmissionMode } from './vehicles/Transmission';
 import type { CarBuild } from './tuning/CarBuild';
 import { stockBuild } from './tuning/CarBuild';
@@ -28,7 +29,8 @@ import { handleToggleKeys, handlePanelKeys, handleSimSpeedKeys, handleSlewKeys, 
 import { DrivePanel } from './ui/DrivePanel';
 import { NavScreen } from './ui/NavScreen';
 import { AutoDriver, AP_PROFILES, limitKmh } from './nav/autopilot';
-import { planRoute, toggleAutopilot, cycleAutopilotProfile, saveLastDrive } from './gameNav';
+import { planRoute, toggleAutopilot, cycleAutopilotProfile, saveLastDrive, placeNameAt } from './gameNav';
+import { updateEnergy, energyIsEmpty, emptyStopInput } from './gameEnergy';
 import { signalState } from './map/TrafficControls';
 import { EventRun } from './career/events';
 import { finishEvent } from './career/career';
@@ -166,6 +168,15 @@ export class Game {
     this.hud = new HUD(parent);
     this.minimap = new Minimap(parent);
     this.minimap.setVisible(false);
+    // Step 268: expanded-map click -> city/town name (Overpass reverse lookup, gazetteer fallback)
+    this.minimap.onPick = (x, z) => {
+      const tiles = this.tiles;
+      if (!tiles) return;
+      const ll = tiles.origin.toLatLon(x, z);
+      void placeNameAt(ll.lat, ll.lon).then((name) => {
+        this.hud.setStatus(name ? 'Map: ' + name : 'Map: ' + ll.lat.toFixed(3) + ', ' + ll.lon.toFixed(3));
+      });
+    };
     this.hud.setEnvHandlers(
       () => this.cycleWeather(),
       () => this.cycleTime(),
@@ -737,9 +748,10 @@ export class Game {
     if (!this.slewOn) {
       if (this.simSpeed <= 16) {
         for (let s = 0; s < this.simSpeed; s++) {
+          const driver: DriverInput = this.autopilotOn ? this.autoDriver : this.input;
           this.vehicle.update(
             dt,
-            this.autopilotOn ? this.autoDriver : this.input,
+            energyIsEmpty(this.vehicle) ? emptyStopInput(driver) : driver,
             {
               weather: this.env.weather,
               gripMul: this.env.getGripMultiplier(),
@@ -862,6 +874,7 @@ export class Game {
     this.engineSound.update(this.vehicle);
 
     this.hud.setSpeed(this.vehicle.getSpeedKmh());
+    updateEnergy(this.vehicle, this.tiles, this.hud, dt, this.input.brake || this.input.brakeAxis > 0.1 || energyIsEmpty(this.vehicle));
     updateNavHud(this, this.vehicle, this.tiles, dt);
     updateDrivePanel(this, dt, v, this.tiles, surface);
     this.lastDriveAcc += dt;

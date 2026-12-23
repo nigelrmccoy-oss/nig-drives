@@ -1,12 +1,5 @@
 import type { RoadCenterline } from '../map/RoadBuilder';
-
-interface Place {
-  name: string;
-  lat: number;
-  lon: number;
-}
-
-declare function nearestPlace(lat: number, lon: number): Place;
+import { nearestPlace as nearestGazetteerPlace } from '../cities';
 
 /**
  * Corner minimap — click to expand a semi-transparent corner panel (not a
@@ -30,6 +23,8 @@ export class Minimap {
   private dragMoved = false;
   private onKey: (e: KeyboardEvent) => void;
   private cityLabel: HTMLElement | null = null;
+  /** Step 267: called with the clicked world x/z on an expanded-map click. */
+  onPick: ((x: number, z: number) => void) | null = null;
 
   constructor(parent: HTMLElement) {
     this.root = document.createElement('div');
@@ -83,7 +78,8 @@ export class Minimap {
         const rect = this.canvas.getBoundingClientRect();
         const clickX = e.clientX - rect.left;
         const clickY = e.clientY - rect.top;
-        this.showCityAt(clickX, clickY);
+        const picked = this.showCityAt(clickX, clickY);
+        this.onPick?.(picked.x, picked.z);
       } else {
         this.toggle();
       }
@@ -384,7 +380,7 @@ export class Minimap {
     }
   }
 
-  private showCityAt(canvasX: number, canvasY: number): void {
+  private showCityAt(canvasX: number, canvasY: number): { x: number; z: number } {
     const s = this.canvas.width;
     const range = this.expandedRange;
     const scale = s / (range * 2);
@@ -398,8 +394,9 @@ export class Minimap {
     // Find nearest place and calculate distance
     const k = Math.cos((worldX * Math.PI) / 180);
     // Find nearest place and calculate distance
-    const place = nearestPlace(worldX, worldZ);
-    const distanceKm = Math.hypot(worldX - place.lat, (worldZ - place.lon) * k) * 111.32;
+    // worldX/worldZ are local metres; Game refines the name from lat/lon via onPick (Step 268)
+    void k;
+    const place = nearestGazetteerPlace(worldX, worldZ);
 
     // Create label
     if (this.cityLabel) {
@@ -408,7 +405,7 @@ export class Minimap {
 
     this.cityLabel = document.createElement('div');
     this.cityLabel.className = 'minimap-city-label';
-    this.cityLabel.textContent = `${place.name} (${Math.round(distanceKm * 10) / 10} km)`;
+    this.cityLabel.textContent = place ? place.name : 'Unknown place';
     this.cityLabel.style.position = 'absolute';
     this.cityLabel.style.left = `${canvasX + 12}px`;
     this.cityLabel.style.top = `${canvasY + 4}px`;
@@ -442,6 +439,7 @@ export class Minimap {
         }, 200);
       }
     }, 4000);
+    return { x: worldX, z: worldZ };
   }
 
   dispose(): void {
