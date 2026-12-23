@@ -135,6 +135,9 @@ export function updateNavHud(g: GameFrameHost, v: Vehicle, tiles: TileManager, d
     g.candFor = 0;
   }
   g.hud.setNav(v.getCompassHeading(), street);
+  // Step 273: posted OSM maxspeed of the road under the car (null when untagged)
+  const postedKmh = navHit?.line.spec?.maxKmh;
+  g.hud.setSpeedLimit(typeof postedKmh === 'number' && Number.isFinite(postedKmh) && postedKmh > 0 ? postedKmh : null);
   const prog = routeProgress(v.position.x, v.position.z);
   if (prog === null) {
     g.hud.clearGuidance();

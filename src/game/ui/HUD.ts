@@ -62,6 +62,7 @@ export class HUD {
   private telemRegen: HTMLElement;
   private telemBattery: HTMLElement;
   private energyEl: HTMLElement;
+  private limitEl: HTMLElement;
   private navEl: HTMLElement;
   private guideEl: HTMLElement;
   private hintsEl: HTMLElement;
@@ -128,6 +129,7 @@ export class HUD {
           <div class="speedo-guide" id="hud-guide" style="font-size:12px;max-width:260px;white-space:normal" hidden></div>
           <div class="speedo-hints" id="hud-hints" style="font-size:11px;opacity:.8"></div>
           <div class="speedo-energy" id="hud-energy" style="font-size:11px;opacity:.8;display:none"></div>
+          <div class="speedo-limit" id="hud-limit" title="Posted speed limit (OSM maxspeed)" style="min-width:30px;height:30px;margin:2px auto 0;border-radius:50%;background:#fff;color:#111;border:3px solid #d0021b;font-weight:700;align-items:center;justify-content:center;box-sizing:border-box;font-size:12px;display:none" hidden></div>
           <div class="speedo-route" id="hud-route" hidden>
             <div class="route-dest" id="route-dest"></div>
             <div class="route-next" id="route-next"></div>
@@ -179,6 +181,7 @@ export class HUD {
     this.telemRegen = this.root.querySelector('#telem-regen')!;
     this.telemBattery = this.root.querySelector('#telem-battery')!;
     this.energyEl = this.root.querySelector('#hud-energy')!;
+    this.limitEl = this.root.querySelector('#hud-limit')!;
     this.navEl = this.root.querySelector('#hud-nav')!;
     this.guideEl = this.root.querySelector('#hud-guide')!;
     this.hintsEl = this.root.querySelector('#hud-hints')!;
@@ -321,6 +324,14 @@ export class HUD {
   setEnergy(text: string | null): void {
     this.energyEl.textContent = text ?? '';
     this.energyEl.style.display = text ? '' : 'none';
+  }
+
+  /** Step 272: posted speed-limit badge near the speedo from OSM maxspeed (null hides it). */
+  setSpeedLimit(kmh: number | null): void {
+    const show = kmh !== null && Number.isFinite(kmh) && kmh > 0;
+    this.limitEl.textContent = show ? String(Math.round(kmh as number)) : '';
+    this.limitEl.hidden = !show;
+    this.limitEl.style.display = show ? 'flex' : 'none';
   }
 
   setPaused(p: boolean): void {

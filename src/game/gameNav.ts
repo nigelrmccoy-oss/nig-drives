@@ -6,11 +6,11 @@ import { type DrivePanel } from './ui/DrivePanel';
 import { type AutoDriver, AP_PROFILES } from './nav/autopilot';
 import { nav, setRoute } from './nav/route';
 import { geoKey, routeKey, getCachedGeocode, putCachedGeocode, getCachedRoute, putCachedRoute, type RouteCacheEntry } from './nav/navCache';
-import { geocode as overpassGeocode, nominatimSearch } from './nav/overpassSearch';
+import { geocode as overpassGeocode, nominatimSearch, reverseGeocode } from './nav/overpassSearch';
 import { fetchOsmRoute } from './nav/osmRoute';
 import { geocode as tomtomGeocode, fetchRoute, hasTomTomKey } from './nav/tomtom';
 import { nearestPlace } from './cities';
-import { saveSettings } from './save/settings';
+import { loadSettings, saveSettings } from './save/settings';
 import { CROSSINGS } from './nav/crossings';
 import { loadCrossing } from './nav/crossings';
 
@@ -120,5 +120,29 @@ export function saveLastDrive(game: GameNavHost): void {
   if (!v || !tiles || game.slewOn || !Number.isFinite(v.position.x) || !Number.isFinite(v.position.z)) return;
   const ll = tiles.origin.toLatLon(v.position.x, v.position.z);
   const near = nearestPlace(ll.lat, ll.lon);
-  saveSettings({ lastDrive: { lat: ll.lat, lon: ll.lon, headingDeg: (v.getCompassHeading() * 180) / Math.PI, label: near ? near.name : ll.lat.toFixed(3) + ', ' + ll.lon.toFixed(3), savedAt: new Date().toISOString() } });
+  const raw = ll.lat.toFixed(3) + ', ' + ll.lon.toFixed(3);
+  const headingDeg = (v.getCompassHeading() * 180) / Math.PI;
+  saveSettings({ lastDrive: { lat: ll.lat, lon: ll.lon, headingDeg, label: near ? near.name : raw, savedAt: new Date().toISOString() } });
+  // Step 268: when the gazetteer has nothing, name the spot via Overpass (gazetteer fallback inside placeNameAt)
+  if (!near && lastNamedFor !== raw) {
+    lastNamedFor = raw;
+    void placeNameAt(ll.lat, ll.lon).then((name) => {
+      if (!name) return;
+      const cur = loadSettings().lastDrive;
+      if (cur && Math.abs(cur.lat - ll.lat) < 0.01 && Math.abs(cur.lon - ll.lon) < 0.01) saveSettings({ lastDrive: { ...cur, label: name } });
+    });
+  }
 }
+
+/** Step 268: place name for a lat/lon — local Overpass reverse lookup, gazetteer fallback, null if neither knows. */
+export async function placeNameAt(lat: number, lon: number): Promise<string | null> {
+  try {
+    const hit = await reverseGeocode(lat, lon);
+    if (hit && hit.label) return hit.label.split(',')[0].trim() || hit.label;
+  } catch {
+    /* Overpass/Nominatim down: fall back to the gazetteer */
+  }
+  return nearestPlace(lat, lon)?.name ?? null;
+}
+
+let lastNamedFor = '';
