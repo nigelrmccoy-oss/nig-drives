@@ -76,6 +76,7 @@ export class OptionsMenu {
   private render(): void {
     const scrollTop = this.root.querySelector('.options-card')?.scrollTop ?? 0;
     const s = loadSettings();
+    const timeMode = s.timeMode === 'real' || s.timeMode === 'set' ? s.timeMode : 'cycle';
     this.root.innerHTML = `
       <div class="menu-card options-card">
         <h2>Options</h2>
@@ -89,6 +90,17 @@ export class OptionsMenu {
           ${(['low','medium','high'] as QualityLevel[]).map((q) => `
             <button type="button" class="choice ${s.quality===q?'selected':''}" data-quality="${q}"><strong>${q}</strong></button>`).join('')}
         </div>
+
+        <div class="section-label" id="opt-section-time">Time &amp; weather</div>
+        <div class="choice-row" id="opt-time-mode">
+          ${([['cycle', 'Cycle', "Today's day/night cycle"], ['real', 'Real time', 'Clock time where you drive'], ['set', 'Set time', 'Pick a clock time']] as const).map(([mode, label, note]) => `
+            <button type="button" class="choice ${timeMode === mode ? 'selected' : ''}" data-time-mode="${mode}"><strong>${label}</strong><span>${note}</span></button>`).join('')}
+        </div>
+        ${timeMode === 'set' ? `<div class="choice-row" style="grid-template-columns:1fr"><label class="opt-slider">Clock time <input type="time" id="opt-set-time" value="${minutesToTime(s.setTimeMinutes ?? 720)}"/></label></div>` : ''}
+        <div class="choice-row" id="opt-live-weather">
+          <label class="opt-slider"><input type="checkbox" id="opt-live-weather-cb" ${s.useLiveWeather ? 'checked' : ''}/> Live weather</label>
+        </div>
+        <p class="hint-line">Live weather (off by default) uses Environment Canada GeoMet / api.weather.gov.</p>
 
         <div class="section-label" id="opt-section-units" tabindex="-1">Units</div>
         <div class="choice-row">
@@ -167,6 +179,23 @@ export class OptionsMenu {
         saveSettings({ aerialOnStart: (btn as HTMLElement).dataset.aerial === '1' });
         this.render();
       });
+    });
+    this.root.querySelectorAll('[data-time-mode]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const mode = (btn as HTMLElement).dataset.timeMode;
+        if (mode === 'cycle' || mode === 'real' || mode === 'set') saveSettings({ timeMode: mode });
+        this.render();
+      });
+    });
+    this.root.querySelector('#opt-set-time')?.addEventListener('change', (ev) => {
+      const v = (ev.target as HTMLInputElement).value;
+      const m = /^(\d{1,2}):(\d{2})$/.exec(v);
+      if (!m) return;
+      const mins = Math.min(1439, Math.max(0, Number(m[1]) * 60 + Number(m[2])));
+      saveSettings({ setTimeMinutes: mins });
+    });
+    this.root.querySelector('#opt-live-weather-cb')?.addEventListener('change', (ev) => {
+      saveSettings({ useLiveWeather: (ev.target as HTMLInputElement).checked });
     });
     this.root.querySelectorAll('[data-realistic-fuel]').forEach((btn) => {
       btn.addEventListener('click', () => {
@@ -400,4 +429,9 @@ function firstPad(): Gamepad | null {
 
 function escapeHtml(t: string): string {
   return t.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c] as string);
+}
+
+function minutesToTime(mins: number): string {
+  const m = Math.min(1439, Math.max(0, Math.round(Number.isFinite(mins) ? mins : 720)));
+  return String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
 }
