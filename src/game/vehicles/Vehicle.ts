@@ -101,10 +101,11 @@ const KB_SLIP_ROOM = 0.2;
 /** v1.4.2: share of the tyre's peak slip angle a full gamepad stick keeps at high speed. */
 const PAD_SLIP_ROOM_FAST = 0.4;
 
+/** Golf Mk4 (Typ 1J), the authored Golf body / golf_19tdi generation: https://en.wikipedia.org/wiki/Volkswagen_Golf_Mk4 */
 const GOLF_BASE = {
   class: 'golf' as const,
-  wheelbase: 2.62,
-  track: 1.54,
+  wheelbase: 2.512,
+  track: 1.51,
   gripMu: 1.15,
   steerLock: 0.55,
   steerSpeed: 3.2,
@@ -112,16 +113,17 @@ const GOLF_BASE = {
   frontBias: 0.58,
   cameraHeight: 3.2,
   cameraDistance: 8.5,
-  length: 4.3,
-  width: 1.8,
-  height: 1.45,
+  length: 4.148,
+  width: 1.735,
+  height: 1.44,
   regenBrakeMul: 1,
   coastRegen: 0,
 };
 
+/** New Flyer Xcelsior 40 ft transit bus, the authored bus body: https://en.wikipedia.org/wiki/New_Flyer_Xcelsior (wheelbase 7.21 m) */
 const BUS_BASE = {
   class: 'bus' as const,
-  wheelbase: 6.1,
+  wheelbase: 7.21,
   track: 2.1,
   gripMu: 0.85,
   steerLock: 0.42,

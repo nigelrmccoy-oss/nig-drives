@@ -98,7 +98,7 @@ export class StartMenu {
 
     this.root.innerHTML = `
       <div class="menu-card">
-        <h1>Nig Drives <span class="ver">v1.6.0</span></h1>
+        <h1>Nig Drives <span class="ver">v1.8.0</span></h1>
         <p class="tagline">v1.6.0: persistent map cache · gamepad rebinding · sight lines · 41-car pack · driver profiles (separate garage saves) · accurate terrain &amp; roads · real tyre &amp; drivetrain physics · assists (F1) · Telemetry+ (F2) · Dyno.</p>
 
         <div class="section-label">Driver profile</div>

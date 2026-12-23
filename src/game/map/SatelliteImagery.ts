@@ -77,6 +77,9 @@ export class SatelliteImagery {
   attribution = '';
   private meta: BingMeta | null = null;
   private ontario = false;
+  private ontarioLat = Number.NaN;
+  private ontarioLon = Number.NaN;
+  private checkedOrigin: GeoOrigin | null = null;
   private origin: GeoOrigin | null = null;
   private cx = Number.NaN;
   private cz = Number.NaN;
@@ -98,12 +101,44 @@ export class SatelliteImagery {
   async init(origin: GeoOrigin): Promise<boolean> {
     this.origin = origin;
     const here = origin.toLatLon(0, 0);
-    if (await ontarioCovers(here.lat, here.lon)) {
-      this.ontario = true;
+    if (await this.ensureOntario(here.lat, here.lon)) {
       this.attribution = 'Imagery: Ontario Imagery Web Map Service, Land Information Ontario · Contains information licensed under the Open Government Licence – Ontario';
       this.available = true;
       return true;
     }
+    const token = SatelliteImagery.token();
+    if (!token) return false;
+    return this.resolveBing();
+  }
+
+  /** Step 269: re-ask the OIWMS identify service when the origin or imagery centre moved more than ~2 km since the last check. */
+  private async ensureOntario(lat: number, lon: number): Promise<boolean> {
+    const originMoved = this.origin !== this.checkedOrigin;
+    if (!originMoved && Number.isFinite(this.ontarioLat)) {
+      const dLat = (lat - this.ontarioLat) * 111_320;
+      const dLon = (lon - this.ontarioLon) * 111_320 * Math.cos((lat * Math.PI) / 180);
+      if (Math.hypot(dLat, dLon) <= 2000) return this.ontario;
+    }
+    this.checkedOrigin = this.origin;
+    this.ontarioLat = lat;
+    this.ontarioLon = lon;
+    const inOntario = lat >= 41.7 && lat <= 56.9 && lon >= -95.16 && lon <= -74.3; // ESTIMATE of the provincial extent
+    const was = this.ontario;
+    this.ontario = inOntario ? await ontarioCovers(lat, lon) : false;
+    if (this.ontario !== was) {
+      this.tiles.clear(); // in-memory tiles from the other source must not be reused
+      if (this.ontario) {
+        this.attribution = 'Imagery: Ontario Imagery Web Map Service, Land Information Ontario · Contains information licensed under the Open Government Licence – Ontario';
+        this.available = true;
+      } else if (!this.meta) {
+        this.available = false;
+      }
+      this.onChange?.();
+    }
+    return this.ontario;
+  }
+
+  private async resolveBing(): Promise<boolean> {
     const token = SatelliteImagery.token();
     if (!token) return false;
     try {
@@ -180,6 +215,9 @@ export class SatelliteImagery {
     this.building = true;
     try {
       const ll = o.toLatLon(x, z);
+      await this.ensureOntario(ll.lat, ll.lon);
+      if (!this.ontario && !this.meta && SatelliteImagery.token()) await this.resolveBing();
+      if (this.disposed) return;
       const fx = lonToTileX(ll.lon, ZOOM);
       const fy = latToTileY(ll.lat, ZOOM);
       const x0 = Math.floor(fx) - (N >> 1);
