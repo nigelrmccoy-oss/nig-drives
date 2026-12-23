@@ -134,4 +134,10 @@ export interface GlobalSettings {
   firstDriveHintsDone?: boolean;
   /** v1.7: when true, the driven car uses a fuel tank or battery and can run out; default false. */
   realisticFuel?: boolean;
+  /** v1.8.1 Step 278: clock mode — 'cycle' (default, 0–1 day length), 'real' (device clock), 'set' (fixed clock time). */
+  timeMode?: 'cycle' | 'real' | 'set';
+  /** v1.8.1 Step 278: minutes from midnight used when timeMode is 'set'. */
+  setTimeMinutes?: number;
+  /** v1.8.1 Step 278: use live weather (Environment Canada GeoMet / api.weather.gov); default false. */
+  useLiveWeather?: boolean;
 }

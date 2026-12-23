@@ -1,4 +1,8 @@
 import * as THREE from 'three';
+import { Sky } from 'three/addons/objects/Sky.js';
+import { moonPhase, moonPose, sunPose } from './astro';
+import { Stars } from './Stars';
+import type { LiveConditions } from './LiveWeather';
 
 export type WeatherPreset = 'clear' | 'rain' | 'snow';
 
@@ -65,6 +69,22 @@ export class Environment {
   private onWeatherChange?: (w: WeatherPreset) => void;
   private _night = 0;
 
+  // Step 275: astronomical clock. null = existing 0–1 timeOfDay cycle.
+  private observerLat = 43.45;
+  private observerLon = -80.49;
+  private clock: Date | null = null;
+  private moon: THREE.DirectionalLight;
+  private sunDir = new THREE.Vector3(0, 1, 0);
+  private moonDir = new THREE.Vector3(0, -1, 0);
+  private sunElevationRad = Math.PI / 4;
+  // Step 276: Preetham Sky as the visible background.
+  private pbrSky: Sky;
+  private skyFade: { value: number } = { value: 1 };
+  // Step 277
+  private stars: Stars;
+  // Step 281
+  private live: { cloud: number; precip: 'none' | 'rain' | 'snow'; visibilityM: number } | null = null;
+
   constructor(scene: THREE.Scene) {
     this.scene = scene;
 
@@ -92,6 +112,12 @@ export class Environment {
     this.fill = new THREE.DirectionalLight(0xa8c4e8, 0.18);
     this.fill.position.set(-40, 30, -20);
     scene.add(this.fill);
+
+    // Step 275: dim moon light, off in daylight.
+    this.moon = new THREE.DirectionalLight(0xaebfe8, 0);
+    this.moon.position.set(-60, 100, -40);
+    scene.add(this.moon);
+    scene.add(this.moon.target);
 
     this.skyMat = new THREE.ShaderMaterial({
       uniforms: {
@@ -157,7 +183,72 @@ export class Environment {
     this.snow.visible = false;
     scene.add(this.snow);
 
+    // Step 276: physically based (Preetham) sky. Swap the unit box for a sphere that
+    // fits inside the 12 km camera far plane yet sits beyond the 8 km terrain ring.
+    this.pbrSky = new Sky();
+    this.pbrSky.geometry.dispose();
+    this.pbrSky.geometry = new THREE.SphereGeometry(10800, 32, 18) as unknown as THREE.BoxGeometry;
+    this.pbrSky.scale.setScalar(1);
+    this.pbrSky.name = 'pbr-sky';
+    this.pbrSky.frustumCulled = false;
+    this.pbrSky.renderOrder = -1;
+    const skyMat = this.pbrSky.material as THREE.ShaderMaterial;
+    skyMat.depthWrite = false;
+    skyMat.fog = false;
+    // Night fade: multiply the Sky output by uSkyFade (no exposure uniform exists in Sky).
+    skyMat.uniforms.uSkyFade = this.skyFade;
+    skyMat.fragmentShader = skyMat.fragmentShader
+      .replace('uniform float mieDirectionalG;', 'uniform float mieDirectionalG;\nuniform float uSkyFade;')
+      .replace('gl_FragColor = vec4( retColor, 1.0 );', 'gl_FragColor = vec4( retColor * uSkyFade, 1.0 );');
+    skyMat.needsUpdate = true;
+    scene.add(this.pbrSky);
+    // The old gradient dome is kept (owned) but hidden behind the Sky.
+    this.sky.visible = false;
+
+    // Step 277
+    this.stars = new Stars();
+    scene.add(this.stars.points);
+
     this.applyVisuals();
+  }
+
+  /** Step 275: observer position for the astronomical clock (default Kitchener). */
+  setObserver(latDeg: number, lonDeg: number): void {
+    if (Number.isFinite(latDeg)) this.observerLat = latDeg;
+    if (Number.isFinite(lonDeg)) this.observerLon = lonDeg;
+    this.applyVisuals();
+  }
+
+  /**
+   * Step 275: drive the sun/moon from a real Date via astro.ts.
+   * null returns to the existing 0–1 timeOfDay cycle. The clock advances with dt
+   * (unless timePaused) so a set time keeps running.
+   */
+  setClock(when: Date | null): void {
+    this.clock = when ? new Date(when.getTime()) : null;
+    this.applyVisuals();
+  }
+
+  getClock(): Date | null {
+    return this.clock ? new Date(this.clock.getTime()) : null;
+  }
+
+  /** Step 281: apply live conditions; null leaves the manual/cycled weather alone. */
+  setLiveConditions(c: Pick<LiveConditions, 'cloud' | 'precip' | 'visibilityM'> | null): void {
+    this.live = c
+      ? {
+          cloud: THREE.MathUtils.clamp(Number.isFinite(c.cloud) ? c.cloud : 0, 0, 1),
+          precip: c.precip === 'rain' || c.precip === 'snow' ? c.precip : 'none',
+          visibilityM: Number.isFinite(c.visibilityM) && c.visibilityM > 0 ? c.visibilityM : 20000,
+        }
+      : null;
+    this.applyVisuals();
+  }
+
+  /** Weather actually shown: live precip when live conditions are set, else the manual preset. */
+  getEffectiveWeather(): WeatherPreset {
+    if (!this.live) return this.weather;
+    return this.live.precip === 'rain' ? 'rain' : this.live.precip === 'snow' ? 'snow' : 'clear';
   }
 
   setWeatherChangeListener(fn: (w: WeatherPreset) => void): void {
@@ -233,7 +324,7 @@ export class Environment {
   }
 
   getGripMultiplier(): number {
-    switch (this.weather) {
+    switch (this.getEffectiveWeather()) {
       case 'clear':
         return 1.0;
       case 'rain':
@@ -244,7 +335,7 @@ export class Environment {
   }
 
   getAccelBrakeMultiplier(): number {
-    switch (this.weather) {
+    switch (this.getEffectiveWeather()) {
       case 'clear':
         return 1.0;
       case 'rain':
@@ -284,13 +375,37 @@ export class Environment {
     this.sun.shadow.map = null;
   }
 
+  /** Azimuth (north, clockwise) + elevation → world direction. North = −Z, east = +X. */
+  private static dirFromPose(azimuthRad: number, elevationRad: number, out: THREE.Vector3): THREE.Vector3 {
+    const c = Math.cos(elevationRad);
+    return out.set(Math.sin(azimuthRad) * c, Math.sin(elevationRad), -Math.cos(azimuthRad) * c);
+  }
+
   update(dt: number, followX: number, followZ: number, followY = 0): void {
     if (!this.timePaused) {
-      const len = Math.max(60, this.dayLengthSec);
-      this.timeOfDay = (this.timeOfDay + dt / len) % 1;
+      if (this.clock) {
+        this.clock = new Date(this.clock.getTime() + dt * 1000);
+      } else {
+        const len = Math.max(60, this.dayLengthSec);
+        this.timeOfDay = (this.timeOfDay + dt / len) % 1;
+      }
     }
     this.applyVisuals();
 
+    if (this.clock) {
+      // Step 275: place the sun on the unit sphere around the follow point from astro.ts.
+      const sp = sunPose(this.clock, this.observerLat, this.observerLon);
+      const mp = moonPose(this.clock, this.observerLat, this.observerLon);
+      Environment.dirFromPose(sp.azimuthRad, sp.elevationRad, this.sunDir);
+      Environment.dirFromPose(mp.azimuthRad, mp.elevationRad, this.moonDir);
+      this.sunElevationRad = sp.elevationRad;
+      const sunDist = 140;
+      // Keep the light above the ground so shadows stay valid; intensity handles night.
+      const sy = Math.max(this.sunDir.y, 0.06);
+      this.sun.position.set(followX + this.sunDir.x * sunDist, followY + sy * sunDist, followZ + this.sunDir.z * sunDist);
+      const my = Math.max(this.moonDir.y, 0.06);
+      this.moon.position.set(followX + this.moonDir.x * sunDist, followY + my * sunDist, followZ + this.moonDir.z * sunDist);
+    } else {
     const angle = this.timeOfDay * Math.PI * 2 - Math.PI / 2;
     const sunHeight = Math.sin(angle);
     const sunDist = 140;
@@ -299,11 +414,21 @@ export class Environment {
       Math.max(followY + 8, sunHeight * 120 + 20),
       followZ + Math.sin(angle) * 40,
     );
+    }
     this.sun.target.position.set(followX, followY, followZ);
     this.sun.target.updateMatrixWorld();
+    this.moon.target.position.set(followX, followY, followZ);
+    this.moon.target.updateMatrixWorld();
     this.fill.position.set(followX - 50, followY + 28, followZ - 30);
 
     this.sky.position.set(followX, followY, followZ);
+    this.pbrSky.position.set(followX, followY, followZ);
+
+    // Step 277: stars fade in below the horizon, dimmed by cloud / precip.
+    const w = this.getEffectiveWeather();
+    const cloud = this.live ? this.live.cloud : 0;
+    const starDim = (w === 'clear' ? 1 : 0.25) * (1 - 0.85 * cloud);
+    this.stars.update(this.sunElevationRad, followX, followY, followZ, starDim);
 
     this.updateParticles(dt, followX, followZ, followY);
   }
@@ -312,14 +437,16 @@ export class Environment {
     const dayFactor = this.dayFactor();
     this._night = THREE.MathUtils.clamp(1 - dayFactor * 1.2, 0, 1);
     const night = this._night;
+    const weather = this.getEffectiveWeather();
+    const cloud = this.live ? this.live.cloud : 0;
 
     const top = this.tmpColor.setRGB(
       0.06 + 0.22 * dayFactor,
       0.1 + 0.42 * dayFactor,
       0.18 + 0.62 * dayFactor,
     );
-    if (this.weather === 'rain') top.multiplyScalar(0.7);
-    if (this.weather === 'snow') top.lerp(new THREE.Color(0xb8c6d6), 0.35);
+    if (weather === 'rain') top.multiplyScalar(0.7);
+    if (weather === 'snow') top.lerp(new THREE.Color(0xb8c6d6), 0.35);
     if (night > 0.45) top.lerp(new THREE.Color(0x050814), (night - 0.45) * 1.6);
 
     const horizon = new THREE.Color().copy(top);
@@ -329,18 +456,20 @@ export class Environment {
     } else {
       horizon.lerp(new THREE.Color(0xdce8f4), 0.45 * dayFactor);
     }
-    if (this.weather === 'rain') horizon.multiplyScalar(0.75);
-    if (this.weather === 'snow') horizon.lerp(new THREE.Color(0xd0dae6), 0.4);
+    if (weather === 'rain') horizon.multiplyScalar(0.75);
+    if (weather === 'snow') horizon.lerp(new THREE.Color(0xd0dae6), 0.4);
     if (night > 0.5) horizon.lerp(new THREE.Color(0x101828), night);
 
-    const bottom = new THREE.Color(this.weather === 'snow' ? 0xb8c4b8 : 0x4a5a3a);
+    const bottom = new THREE.Color(weather === 'snow' ? 0xb8c4b8 : 0x4a5a3a);
     bottom.multiplyScalar(0.35 + 0.65 * dayFactor);
 
     (this.skyMat.uniforms.topColor.value as THREE.Color).copy(top);
     (this.skyMat.uniforms.horizonColor.value as THREE.Color).copy(horizon);
     (this.skyMat.uniforms.bottomColor.value as THREE.Color).copy(bottom);
 
-    this.scene.background = top.clone();
+    // Step 276: the Sky mesh is the visible background (scene.environment still comes from the HDRI).
+    this.scene.background = null;
+    this.updateSky();
     if (!this.scene.fog) {
       this.scene.fog = new THREE.Fog(horizon.getHex(), 160, 900);
     } else if (this.scene.fog instanceof THREE.Fog) {
@@ -348,9 +477,18 @@ export class Environment {
       // v1.3.2: pushed out so the next hill and the distant skyline read (was 180→980 m)
       // v1.5.0b: clear air reaches the far ring edge (8 km) so crests and skyline read at full distance;
       // the preset's draw distance only scales clear weather (rain / snow stay short for mood).
-      const dd = this.weather === 'clear' ? this.drawDistance : 1;
-      this.scene.fog.near = this.weather === 'snow' ? 90 : this.weather === 'rain' ? 150 : 450 * dd;
-      this.scene.fog.far = this.weather === 'snow' ? 900 : this.weather === 'rain' ? 1600 : 8200 * dd;
+      const dd = weather === 'clear' ? this.drawDistance : 1;
+      let near = weather === 'snow' ? 90 : weather === 'rain' ? 150 : 450 * dd;
+      let far = weather === 'snow' ? 900 : weather === 'rain' ? 1600 : 8200 * dd;
+      if (this.live) {
+        // Step 281 (ESTIMATE mapping): fog far ≈ reported visibility, tightened by cloud cover;
+        // never pushed beyond the preset's own distances.
+        const visFar = THREE.MathUtils.clamp(this.live.visibilityM, 150, 8200) * (1 - 0.35 * cloud);
+        far = Math.min(far, visFar);
+        near = Math.min(near, far * 0.2);
+      }
+      this.scene.fog.near = near;
+      this.scene.fog.far = far;
     }
 
     // v1.3.2: lower ambient so photo textures keep their contrast; sun carries the scene
@@ -358,20 +496,84 @@ export class Environment {
     this.hemi.color.set(dayFactor > 0.28 ? 0xb8d4ff : 0x1a2448);
     this.hemi.groundColor.set(dayFactor > 0.28 ? 0x3a4a32 : 0x0a100c);
 
-    this.sun.intensity = Math.max(0.04, dayFactor * (this.weather === 'clear' ? 1.52 : 0.8));
+    this.sun.intensity = Math.max(0.04, dayFactor * (weather === 'clear' ? 1.52 : 0.8));
     this.sun.color.set(dayFactor > 0.38 ? 0xfff3d8 : dayFactor > 0.18 ? 0xffb070 : 0x8899cc);
     this.sun.castShadow = dayFactor > 0.12;
-    this.ambient.intensity = 0.08 + night * 0.22 + (this.weather !== 'clear' ? 0.04 : 0);
+    if (this.live) {
+      // Cloud cover dims direct sun (ESTIMATE).
+      this.sun.intensity *= 1 - 0.6 * cloud;
+    }
+
+    // Step 275: dim moon light, scaled by illuminated fraction, off in daylight / below horizon.
+    if (this.clock) {
+      const frac = moonPhase(this.clock).fraction;
+      const moonUp = THREE.MathUtils.clamp(this.moonDir.y * 4, 0, 1);
+      this.moon.intensity = 0.28 * frac * moonUp * night * (weather === 'clear' ? 1 : 0.4);
+    } else {
+      this.moon.intensity = 0;
+    }
+    this.ambient.intensity = 0.08 + night * 0.22 + (weather !== 'clear' ? 0.04 : 0);
     this.fill.intensity = 0.08 + 0.16 * dayFactor;
 
-    this.rain.visible = this.weather === 'rain';
-    this.snow.visible = this.weather === 'snow';
+    this.rain.visible = weather === 'rain';
+    this.snow.visible = weather === 'snow';
   }
 
   private dayFactor(): number {
+    if (this.clock) {
+      const sp = sunPose(this.clock, this.observerLat, this.observerLon);
+      this.sunElevationRad = sp.elevationRad;
+      // Same curve as the cycle: 0.5 at the horizon, 1 well up, 0 well down (≈ ±12°).
+      return THREE.MathUtils.clamp(Math.sin(sp.elevationRad) * 2.4 + 0.5, 0, 1);
+    }
     const t = this.timeOfDay;
     const elev = Math.sin((t - 0.25) * Math.PI * 2);
+    // Cycle sun elevation estimate for star fade / sky (sunrise 0.25, noon 0.5).
+    this.sunElevationRad = Math.asin(THREE.MathUtils.clamp(elev, -1, 1));
+    this.sunDir.set(Math.cos((t - 0.25) * Math.PI * 2), elev, 0).normalize();
     return THREE.MathUtils.clamp(elev * 0.5 + 0.5, 0, 1);
+  }
+
+  /**
+   * Step 276: drive the Preetham Sky from sun elevation so dawn / dusk / twilight / night read.
+   * Coefficients are an ESTIMATE tuned for three's Sky (Preetham model,
+   * "A Practical Analytic Model for Daylight", Preetham, Shirley, Smits 1999).
+   */
+  private updateSky(): void {
+    const u = (this.pbrSky.material as THREE.ShaderMaterial).uniforms;
+    const elDeg = (this.sunElevationRad * 180) / Math.PI;
+    const weather = this.getEffectiveWeather();
+    const cloud = this.live ? this.live.cloud : 0;
+    let turbidity = 4;
+    let rayleigh = 2;
+    let mie = 0.005;
+    if (elDeg < 8) {
+      // Low sun: more haze and forward scattering → warm horizon at dawn / dusk.
+      const k = THREE.MathUtils.clamp((8 - elDeg) / 10, 0, 1);
+      turbidity = 4 + 6 * k;
+      rayleigh = 2 + 1.2 * k;
+      mie = 0.005 + 0.004 * k;
+    }
+    if (weather === 'rain') {
+      turbidity += 6;
+      mie += 0.01;
+    } else if (weather === 'snow') {
+      turbidity += 8;
+      rayleigh *= 0.7;
+      mie += 0.012;
+    }
+    turbidity += 8 * cloud;
+    mie += 0.01 * cloud;
+    u.turbidity.value = turbidity;
+    u.rayleigh.value = rayleigh;
+    u.mieCoefficient.value = mie;
+    (u.sunPosition.value as THREE.Vector3).copy(this.sunDir);
+    // Fade exposure down through twilight: full above −2°, ~0.03 by astronomical night (−18°).
+    const day = THREE.MathUtils.clamp((elDeg + 18) / 16, 0, 1);
+    let fade = 0.03 + 0.97 * day * day * (3 - 2 * day);
+    fade *= 1 - 0.35 * cloud;
+    if (weather !== 'clear') fade *= 0.8;
+    this.skyFade.value = fade;
   }
 
   private updateParticles(dt: number, x: number, z: number, groundY: number): void {
@@ -410,7 +612,20 @@ export class Environment {
   }
 
   getOwnedObjects(): THREE.Object3D[] {
-    return [this.hemi, this.sun, this.sun.target, this.ambient, this.fill, this.sky, this.rain, this.snow];
+    return [
+      this.hemi,
+      this.sun,
+      this.sun.target,
+      this.moon,
+      this.moon.target,
+      this.ambient,
+      this.fill,
+      this.sky,
+      this.pbrSky,
+      this.stars.points,
+      this.rain,
+      this.snow,
+    ];
   }
 
   dispose(): void {
@@ -420,5 +635,8 @@ export class Environment {
     (this.snow.material as THREE.Material).dispose();
     this.sky.geometry.dispose();
     this.skyMat.dispose();
+    this.pbrSky.geometry.dispose();
+    (this.pbrSky.material as THREE.Material).dispose();
+    this.stars.dispose();
   }
 }
