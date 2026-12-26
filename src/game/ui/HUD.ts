@@ -152,8 +152,6 @@ export class HUD {
       <div class="osm-badge">© OpenStreetMap · Overpass · NRCan HRDEM (OGL-Canada) · Terrarium DEM (AWS) · textures CC0 Poly Haven · ambientCG<span id="hud-sat-attr"></span> · v1.6.0</div>
     `;
     parent.appendChild(this.root);
-    this.refreshControlHints();
-    this.setAutopilot(false, 'standard');
     this.speedEl = this.root.querySelector('#hud-speed')!;
     this.gearEl = this.root.querySelector('#hud-gear')!;
     this.vehicleEl = this.root.querySelector('#hud-vehicle')!;
@@ -198,6 +196,9 @@ export class HUD {
       tcs: this.root.querySelector('[data-light="tcs"]')!,
       stability: this.root.querySelector('[data-light="stability"]')!,
     };
+
+    this.refreshControlHints();
+    this.setAutopilot(false, 'standard');
 
     this.weatherEl.addEventListener('click', () => this.onWeatherClick?.());
     this.timeEl.addEventListener('click', () => this.onTimeClick?.());
