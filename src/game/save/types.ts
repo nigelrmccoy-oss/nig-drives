@@ -112,6 +112,8 @@ export interface GlobalSettings {
   audio: { master: number; engine: number; ui: number };
   tutorialDone: boolean;
   lastCityId?: string;
+  /** Download & cache scenery before a drive opens. */
+  preloadScenery?: boolean;
   /** v1.6: nav home (start point option). */
   home?: { lat: number; lon: number; label: string };
   /** v1.7: where the last drive was (Continue on the start menu). */

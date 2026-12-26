@@ -96,6 +96,13 @@ export class TrafficControls {
     this.byTile.set(key, { list, meshes });
   }
 
+  /** Positions of placed stop / yield / signal controls (spawn clearance checks). */
+  positions(): Array<{ x: number; z: number }> {
+    const out: Array<{ x: number; z: number }> = [];
+    for (const t of this.byTile.values()) for (const c of t.list) out.push({ x: c.x, z: c.z });
+    return out;
+  }
+
   removeTile(key: string): void {
     const t = this.byTile.get(key);
     if (!t) return;

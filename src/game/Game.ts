@@ -349,9 +349,20 @@ export class Game {
       this.hud.setStatus('Map load issue — offline / partial tiles');
     }
 
-    const snap = this.tiles.findNearestRoadPoint(0, 0);
     // cities.ts headings are compass bearings (0 = north, clockwise)
-    const heading = Vehicle.compassToYaw((city.headingDeg * Math.PI) / 180);
+    const heading0 = Vehicle.compassToYaw((city.headingDeg * Math.PI) / 180);
+    // City starts pick a clean lane spot aligned with the road, away from
+    // junction poles and buildings. Continue / Home / ?spawn= keep the exact spot.
+    const cleanStart = !spawn && !(at && Number.isFinite(at.lat) && Number.isFinite(at.lon));
+    let snap: { x: number; z: number; y: number } | null;
+    let heading = heading0;
+    if (cleanStart) {
+      const clean = this.tiles.findCleanSpawn(0, 0, heading0);
+      snap = clean;
+      if (clean) heading = clean.heading;
+    } else {
+      snap = this.tiles.findNearestRoadPoint(0, 0);
+    }
     if (snap && Number.isFinite(snap.x) && Number.isFinite(snap.z) && Number.isFinite(snap.y)) {
       this.vehicle.setPose(snap.x, snap.z, heading);
       this.vehicle.position.y = snap.y;

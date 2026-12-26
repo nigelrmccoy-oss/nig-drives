@@ -1154,6 +1154,103 @@ export class TileManager {
     };
   }
 
+  /**
+   * Clean spawn on a road lane near (x, z): aligned with the road, in the
+   * right-hand lane, away from junctions, stop / signal poles and buildings,
+   * with clear space behind the car where the chase camera sits.
+   * Falls back to the plain nearest road point.
+   */
+  findCleanSpawn(
+    x: number,
+    z: number,
+    preferYaw: number,
+  ): { x: number; z: number; y: number; heading: number } | null {
+    const fallback = this.findNearestRoadPoint(x, z);
+    const controls = this.controls.positions();
+    const lines = this.centerlines.filter((l) => l.structure === 'ground' && l.points.length >= 2);
+    if (lines.length === 0) return fallback ? { ...fallback, heading: preferYaw } : null;
+
+    const prefFx = Math.sin(preferYaw);
+    const prefFz = Math.cos(preferYaw);
+    const minor = new Set(['service', 'living_street', 'track', 'pedestrian']);
+    const major = new Set(['motorway', 'trunk', 'primary', 'secondary', 'tertiary', 'motorway_link', 'trunk_link', 'primary_link']);
+
+    const nearControls = (px: number, pz: number, r: number): number => {
+      let n = 0;
+      for (const c of controls) if ((c.x - px) ** 2 + (c.z - pz) ** 2 < r * r) n++;
+      return n;
+    };
+    const junctionNear = (px: number, pz: number, self: unknown, r: number): boolean => {
+      for (const l of lines) {
+        if (l === self) continue;
+        for (const q of l.points) if ((q.x - px) ** 2 + (q.z - pz) ** 2 < r * r) return true;
+      }
+      return false;
+    };
+    const buildingNear = (px: number, pz: number, r: number): boolean => {
+      if (this.insideBuilding(px, pz)) return true;
+      for (let k = 0; k < 8; k++) {
+        const a = (k * Math.PI) / 4;
+        if (this.insideBuilding(px + Math.cos(a) * r, pz + Math.sin(a) * r)) return true;
+      }
+      return false;
+    };
+
+    let best: { x: number; z: number; y: number; heading: number; score: number } | null = null;
+    const RADIUS = 450;
+    for (const line of lines) {
+      const pts = line.points;
+      for (let i = 0; i < pts.length - 1; i++) {
+        const a = pts[i];
+        const b = pts[i + 1];
+        const dx = b.x - a.x;
+        const dz = b.z - a.z;
+        const len = Math.hypot(dx, dz);
+        if (!(len > 0.5)) continue;
+        const steps = Math.max(1, Math.ceil(len / 6));
+        for (let s = 0; s < steps; s++) {
+          const t = (s + 0.5) / steps;
+          const cx = a.x + dx * t;
+          const cz = a.z + dz * t;
+          const d0 = Math.hypot(cx - x, cz - z);
+          if (d0 > RADIUS) continue;
+          const cy = a.y + (b.y - a.y) * t;
+          if (!Number.isFinite(cx) || !Number.isFinite(cz) || !Number.isFinite(cy)) continue;
+          for (const dir of [1, -1]) {
+            const fx = (dx / len) * dir;
+            const fz = (dz / len) * dir;
+            // right-hand lane offset (Ontario drives on the right)
+            const lane = Math.min(Math.max((line.width ?? 6) * 0.25, 1.2), 3.2);
+            const px = cx - fz * lane;
+            const pz = cz + fx * lane;
+            const heading = Math.atan2(fx, fz);
+            let score = d0 * 0.6;
+            if (minor.has(line.highway)) score += 120;
+            if (major.has(line.highway)) score -= 40;
+            // prefer the direction closest to the preset heading, lightly
+            score += (1 - (fx * prefFx + fz * prefFz)) * 8;
+            // junctions and poles around the car, ahead, and behind (camera)
+            for (const along of [-14, -8, 0, 12, 25, 40]) {
+              const qx = px + fx * along;
+              const qz = pz + fz * along;
+              if (junctionNear(qx, qz, line, 16)) score += 70;
+              score += nearControls(qx, qz, 18) * 90;
+              if (buildingNear(qx, qz, 4)) score += 60;
+            }
+            // straightness: compare direction 30 m ahead with here
+            const ax = px + fx * 30;
+            const az = pz + fz * 30;
+            const ahead = this.roadIndex.nearest(ax, az, 12, (l) => l.structure === 'ground');
+            if (!ahead || ahead.line !== line) score += 25;
+            if (!best || score < best.score) best = { x: px, z: pz, y: cy, heading, score };
+          }
+        }
+      }
+    }
+    if (!best) return fallback ? { ...fallback, heading: preferYaw } : null;
+    return { x: best.x, z: best.z, y: best.y, heading: best.heading };
+  }
+
   findNearestRoadPoint(x: number, z: number): { x: number; z: number; y: number } | null {
     // v1.3.2 P3: spatial index first (snaps onto the segment, not just a vertex)
     const hit = this.roadIndex.nearest(x, z, 600, (l) => l.structure === 'ground');

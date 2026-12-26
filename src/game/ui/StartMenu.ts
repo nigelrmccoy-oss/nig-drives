@@ -1,4 +1,4 @@
-import { CITIES } from '../cities';
+import { CITIES, DEFAULT_CITY_ID } from '../cities';
 import {
   BUS_VARIANT_IDS,
   EV_VARIANT_IDS,
@@ -44,6 +44,8 @@ export interface StartSelection {
   build?: CarBuild;
   startMode?: 'city' | 'home' | 'slew';
   destQuery?: string;
+  /** Download & cache the area's roads, terrain and scenery before the drive opens. */
+  preloadScenery?: boolean;
   /** v1.7: Continue: start where the last drive ended. */
   at?: { lat: number; lon: number; headingDeg?: number };
 }
@@ -63,7 +65,8 @@ export class StartMenu {
   private root: HTMLElement;
   private vehicleClass: VehicleClass = 'golf';
   private vehicle: VehicleId = 'golf_20aba';
-  private cityId = CITIES[0].id;
+  private cityId = DEFAULT_CITY_ID;
+  private preloadScenery = loadSettings().preloadScenery === true;
   private transmission: TransmissionMode = 'auto';
   private quality: QualityLevel = loadQualityLevel();
   private assists: AssistPrefs = loadAssistPrefs();
@@ -82,7 +85,7 @@ export class StartMenu {
     const settings = loadSettings();
     this.quality = settings.quality;
     this.assists = { ...settings.assistsDefault };
-    if (settings.lastCityId) this.cityId = settings.lastCityId;
+    if (settings.lastCityId && CITIES.some((c) => c.id === settings.lastCityId)) this.cityId = settings.lastCityId;
     // Ensure Driver 1 (etc.) exists and garage is seeded.
     getActiveDriver();
     this.root = document.createElement('div');
@@ -227,11 +230,12 @@ export class StartMenu {
         </div>
 
         <div class="section-label">Start city</div>
+        <div class="city-default-note" style="font-size:0.8em;opacity:0.8;margin:-2px 0 6px">Default: Kitchener–Waterloo, Ontario</div>
         <div class="choice-row cities" id="city-choices">
           ${CITIES.map(
             (c) => `
-            <button type="button" class="choice ${c.id === this.cityId ? 'selected' : ''}" data-city="${c.id}">
-              <strong>${c.name}</strong>
+            <button type="button" class="choice ${c.id === this.cityId ? 'selected' : ''}" data-city="${c.id}" aria-pressed="${c.id === this.cityId}">
+              <strong>${c.name}${c.id === DEFAULT_CITY_ID ? ' · default' : ''}</strong>
               <span>${c.region}</span>
             </button>`,
           ).join('')}
@@ -265,6 +269,13 @@ export class StartMenu {
           <input type="text" id="dest-input" placeholder="Destination address (optional)">
         </div>
         <div id="dest-suggest" class="suggest-list" hidden></div>
+
+        <div class="section-label">Scenery</div>
+        <label class="preload-option" id="preload-option" style="display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border:1px solid #3a4a6a;border-radius:8px;cursor:pointer;margin-bottom:8px">
+          <input type="checkbox" id="preload-toggle" ${this.preloadScenery ? 'checked' : ''} style="margin-top:3px;width:18px;height:18px">
+          <span><strong>Download &amp; cache scenery before driving</strong><br>
+          <span style="font-size:0.82em;opacity:0.8">Waits until the selected area's roads, terrain and Ontario aerial imagery are saved to the local map cache, then opens the drive. You can skip if the map servers are slow.</span></span>
+        </label>
 
         <div class="menu-actions">
           <button type="button" id="start-btn">
@@ -403,8 +414,13 @@ export class StartMenu {
       });
     });
 
+    this.root.querySelector('#preload-toggle')?.addEventListener('change', (e) => {
+      this.preloadScenery = (e.target as HTMLInputElement).checked;
+      saveSettings({ preloadScenery: this.preloadScenery });
+    });
+
     this.root.querySelector('#start-btn')!.addEventListener('click', () => {
-      saveSettings({ quality: this.quality, assistsDefault: { ...this.assists }, lastCityId: this.cityId });
+      saveSettings({ quality: this.quality, assistsDefault: { ...this.assists }, lastCityId: this.cityId, preloadScenery: this.preloadScenery });
       const build = this.persistBuildForVehicle(this.vehicle);
       const destInput = this.root.querySelector('#dest-input') as HTMLInputElement;
       this.onStart({
@@ -417,6 +433,7 @@ export class StartMenu {
         startMode: this.startMode === 'continue' ? 'city' : this.startMode,
         at: this.startMode === 'continue' ? loadSettings().lastDrive : undefined,
         destQuery: destInput.value.trim() || undefined,
+        preloadScenery: this.preloadScenery,
       });
     });
 
@@ -585,6 +602,7 @@ export class StartMenu {
       startMode: this.startMode === 'continue' ? 'city' : this.startMode,
       at: this.startMode === 'continue' ? loadSettings().lastDrive : undefined,
       destQuery: destInput.value.trim() || undefined,
+      preloadScenery: this.preloadScenery,
     };
   }
 

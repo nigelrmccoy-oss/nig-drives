@@ -69,6 +69,9 @@ export const CITIES: CitySpawn[] = [
   },
 ];
 
+/** Default Free Drive city when the player has not picked one yet: Kitchener-Waterloo, Ontario. */
+export const DEFAULT_CITY_ID = 'kw';
+
 export function getCityById(id: string): CitySpawn {
   const city = CITIES.find((c) => c.id === id);
   if (!city) throw new Error(`Unknown city: ${id}`);

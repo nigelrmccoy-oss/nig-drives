@@ -29,6 +29,78 @@ import { TunePanel } from './game/ui/TunePanel';
 import { CareerMenu } from './game/ui/CareerMenu';
 import { setDiskCapGb } from './game/map/OverpassCache';
 import { loadSettings } from './game/save/settings';
+import { getCityById } from './game/cities';
+import { preloadScenery } from './game/map/SceneryPreload';
+
+/** Preload overlay: resolves true when caching finished, false when the player chose Skip / Drive now. */
+function runPreloadOverlay(sel: StartSelection): Promise<boolean> {
+  const city = getCityById(sel.cityId);
+  let lat = city.lat;
+  let lon = city.lon;
+  const at = sel.at ?? (sel.startMode === 'home' ? loadSettings().home : undefined);
+  if (at && Number.isFinite(at.lat) && Number.isFinite(at.lon)) {
+    lat = at.lat;
+    lon = at.lon;
+  }
+  const ov = document.createElement('div');
+  ov.id = 'preload-overlay';
+  ov.setAttribute('role', 'status');
+  ov.style.cssText = 'position:fixed;inset:0;z-index:40;display:flex;align-items:center;justify-content:center;background:#0b1220f2;color:#e8eefc;font-family:inherit';
+  ov.innerHTML = '<div style="width:min(460px,90vw);padding:22px 24px;border:1px solid #3a4a6a;border-radius:12px;background:#111a2c">'
+    + '<h2 style="margin:0 0 6px;font-size:1.2em">Preload &amp; cache scenery</h2>'
+    + '<div id="preload-area" style="opacity:0.8;font-size:0.9em;margin-bottom:12px"></div>'
+    + '<div id="preload-msg" style="margin-bottom:8px">Fetching roads…</div>'
+    + '<div style="height:10px;border-radius:5px;background:#22304c;overflow:hidden"><div id="preload-bar" style="height:100%;width:0%;background:#5ad4ff;transition:width .2s"></div></div>'
+    + '<div style="display:flex;gap:10px;justify-content:flex-end;margin-top:16px">'
+    + '<button type="button" id="preload-skip" class="secondary-btn">Skip / Drive now</button></div></div>';
+  document.body.appendChild(ov);
+  ov.querySelector('#preload-area')!.textContent = (at ? 'Selected start' : city.name) + ' · ' + lat.toFixed(4) + ', ' + lon.toFixed(4);
+  const msg = ov.querySelector('#preload-msg')!;
+  const bar = ov.querySelector<HTMLElement>('#preload-bar')!;
+  const skip = ov.querySelector<HTMLButtonElement>('#preload-skip')!;
+  const ctrl = new AbortController();
+  const weights = { roads: [0, 60], terrain: [60, 80], scenery: [80, 98], ready: [100, 100] } as const;
+  return new Promise<boolean>((resolve) => {
+    let finished = false;
+    const done = (v: boolean) => {
+      if (finished) return;
+      finished = true;
+      ov.remove();
+      resolve(v);
+    };
+    skip.addEventListener('click', () => {
+      ctrl.abort();
+      done(false);
+    });
+    preloadScenery(
+      lat,
+      lon,
+      (pr) => {
+        if (finished) return;
+        msg.textContent = pr.message;
+        const [a, b] = weights[pr.stage];
+        const f = pr.total > 0 ? pr.done / pr.total : 1;
+        bar.style.width = Math.round(a + (b - a) * f) + '%';
+      },
+      ctrl.signal,
+    )
+      .then((res) => {
+        if (finished) return;
+        // Hold on "Ready" briefly so the player sees it; if roads failed, wait for Drive now.
+        if (res.roadsFailed === 0) {
+          skip.textContent = 'Drive now';
+          setTimeout(() => done(true), 900);
+        } else {
+          skip.textContent = 'Drive now';
+        }
+      })
+      .catch(() => {
+        if (finished) return;
+        msg.textContent = 'Scenery download failed — you can drive now';
+        skip.textContent = 'Drive now';
+      });
+  });
+}
 
 const app = document.querySelector<HTMLDivElement>('#app');
 if (!app) throw new Error('#app missing');
@@ -37,6 +109,7 @@ const game = new Game(app);
 void setDiskCapGb(loadSettings().mapCapGb ?? 16);
 const menu = new StartMenu(app, async (sel) => {
   menu.hide();
+  if (sel.preloadScenery) await runPreloadOverlay(sel);
   await game.start(sel);
 });
 const pause = new PauseMenu(app);
@@ -59,7 +132,9 @@ menu.onCareer = () => {
 career.onDrive = async (vehicle, eventId) => {
   career.hide();
   menu.hide();
-  await game.start({ ...((menu as unknown) as { currentSelection: () => StartSelection }).currentSelection(), vehicle, careerEvent: eventId });
+  const csel = { ...((menu as unknown) as { currentSelection: () => StartSelection }).currentSelection(), vehicle, careerEvent: eventId };
+  if (csel.preloadScenery) await runPreloadOverlay(csel);
+  await game.start(csel);
 };
 tune.onClose = () => {};
 
