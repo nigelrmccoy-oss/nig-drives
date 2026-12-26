@@ -1,3 +1,23 @@
+import { mountHelp } from './helpPanel';
+mountHelp({
+  title: 'Nig Drives help',
+  how: [
+    'Free Drive is the sandbox: pick a car, city and start point, then drive anywhere on the map.',
+    'Career is separate: win events, earn credits and buy cars. It does not change the Free Drive garage.',
+    'New driver creates another save. Rename changes the active driver name.',
+  ],
+  controls: [
+    'W/S or arrows: throttle and brake. A/D or arrows: steer.',
+    'C: camera. Tab: Drive / Nav. O: autopilot. Esc: pause.',
+    'H or ? Help (H): open this help.',
+  ],
+  glossary: [
+    ['Free Drive', 'Open driving with the shared garage and no career credits.'],
+    ['Career', 'Event mode with credits, owned cars and a separate save.'],
+    ['Autopilot', 'Follows the navigation route when a destination is set.'],
+  ],
+});
+
 import './style.css';
 import { Raycaster, Vector3 } from 'three';
 import { Game } from './game/Game';

@@ -939,3 +939,40 @@ body:has(#hud-assist-panel:not([hidden])) .telemetry-plus {
   color: #f2d28c;
   outline: none;
 }
+
+
+/* Readable contrast for driver actions and secondary menu buttons on the dark start menu. */
+.choice-row.driver-actions .choice {
+  border-color: #e0b35a;
+  background: #2a2418;
+  color: #fff8ea;
+}
+.choice-row.driver-actions .choice strong {
+  color: #fff8ea;
+  font-weight: 700;
+}
+.choice-row.driver-actions .choice span {
+  color: #f0d7a2;
+}
+.secondary-btn {
+  border-color: #c9a36a;
+  background: #2a2418;
+  color: #fff6e0;
+}
+.secondary-btn strong,
+.secondary-btn small {
+  color: #fff6e0;
+}
+#career-btn {
+  border-color: #f0c36a;
+  background: #3a2e18;
+  color: #fff4d2;
+}
+#career-btn strong,
+#career-btn small {
+  color: #fff4d2;
+}
+#career-btn small span {
+  opacity: 1;
+  color: #ffe7a8;
+}
