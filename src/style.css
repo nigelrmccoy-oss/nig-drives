@@ -964,15 +964,15 @@ body:has(#hud-assist-panel:not([hidden])) .telemetry-plus {
   color: #fff6e0;
 }
 #career-btn {
-  border-color: #f0c36a;
-  background: #3a2e18;
-  color: #fff4d2;
+  border-color: #ffe08a;
+  background: #c8922a;
+  color: #1a1206;
 }
 #career-btn strong,
 #career-btn small {
-  color: #fff4d2;
+  color: #1a1206;
 }
 #career-btn small span {
   opacity: 1;
-  color: #ffe7a8;
+  color: #2a1c08;
 }
