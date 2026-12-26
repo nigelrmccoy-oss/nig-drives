@@ -456,7 +456,7 @@ canvas.game-canvas {
 .speedo-cluster {
   position: absolute;
   left: 50%;
-  bottom: 22px;
+  bottom: 132px;
   transform: translateX(-50%);
   display: flex;
   align-items: flex-end;
