@@ -15,6 +15,8 @@ import type { ChaseCamera } from './camera/ChaseCamera';
 import type { NavScreen } from './ui/NavScreen';
 import { SatelliteImagery } from './map/SatelliteImagery';
 import { loadAssistPrefs, type AssistPrefs } from './ui/assistPrefs';
+import { fetchStations } from './map/Stations';
+import { CROSSINGS, loadCrossing } from './nav/crossings';
 
 export interface GameFrameHost {
   input: Input;
@@ -49,6 +51,70 @@ export interface GameFrameHost {
 }
 
 let simSpeedCap = 16;
+
+/** Steps 262a/262b: nearby fuel/charge stations for the minimap (lat/lon kept so a floating-origin recentre stays correct). */
+type NearbyStation = { lat: number; lon: number; kind: 'fuel' | 'charge'; label: string };
+let nearbyStations: NearbyStation[] = [];
+let stationsFetchAt = -Infinity;
+let stationsFetchX = 0;
+let stationsFetchZ = 0;
+let stationsFetching = false;
+
+function refreshNearbyStations(v: Vehicle, tiles: TileManager): void {
+  const now = performance.now();
+  const moved = Math.hypot(v.position.x - stationsFetchX, v.position.z - stationsFetchZ);
+  if (stationsFetching || (now - stationsFetchAt < 20_000 && moved < 1000)) return;
+  stationsFetching = true;
+  stationsFetchAt = now;
+  stationsFetchX = v.position.x;
+  stationsFetchZ = v.position.z;
+  const ll = tiles.origin.toLatLon(v.position.x, v.position.z);
+  fetchStations(ll, 3000)
+    .then((list) => {
+      if (!list.length) return; // Overpass down or nothing returned: keep the last list
+      nearbyStations = list
+        .filter((st) => st.lat !== 0 || st.lon !== 0)
+        .map((st) => ({ lat: st.lat, lon: st.lon, kind: st.kind, label: st.name || st.brand || (st.kind === 'fuel' ? 'Fuel' : 'Charging') }));
+    })
+    .catch(() => undefined)
+    .finally(() => {
+      stationsFetching = false;
+    });
+}
+
+function nearbyStationsLocal(tiles: TileManager): { x: number; z: number; kind: 'fuel' | 'charge'; label: string }[] {
+  return nearbyStations.map((st) => {
+    const p = tiles.origin.toLocal(st.lat, st.lon);
+    return { x: p.x, z: p.z, kind: st.kind, label: st.label };
+  });
+}
+
+/** Step 254b: pause autopilot once near the chosen border crossing. */
+let borderPauseId: string | null = null;
+let borderPauseArmed = true;
+
+function pauseAutopilotAtBorder(g: GameFrameHost, v: Vehicle, tiles: TileManager): void {
+  const id = loadCrossing();
+  if (!id) return;
+  const crossing = CROSSINGS[id];
+  if (!crossing) return;
+  if (borderPauseId !== id) {
+    borderPauseId = id;
+    borderPauseArmed = true;
+  }
+  const p = tiles.origin.toLocal(crossing.lat, crossing.lon);
+  const dist = Math.hypot(v.position.x - p.x, v.position.z - p.z);
+  if (dist > 2000) {
+    borderPauseArmed = true;
+    return;
+  }
+  if (!borderPauseArmed || dist > 400) return;
+  if (!g.autopilotOn || !nav.active) return;
+  g.autopilotOn = false;
+  borderPauseArmed = false;
+  g.hud.setStatus('Border crossing — press O to continue');
+  g.hud.setAutopilot(false, AP_PROFILES[g.autoDriver.profile].label);
+}
 
 export function handlePanelKeys(g: GameFrameHost): void {
   if (g.input.consumePanelToggle()) g.drivePanel.toggle();
@@ -268,7 +334,9 @@ export function updateTelemetryAndMinimap(g: GameFrameHost, dt: number, v: Vehic
   });
   g.telemetryPlus.update(dt, v);
 
-  g.minimap.draw(lines, v.position.x, v.position.z, v.getCompassHeading(), nav.active ? nav.points : undefined, tiles.loadingBounds());
+  pauseAutopilotAtBorder(g, v, tiles);
+  refreshNearbyStations(v, tiles);
+  g.minimap.draw(lines, v.position.x, v.position.z, v.getCompassHeading(), nav.active ? nav.points : undefined, tiles.loadingBounds(), nearbyStationsLocal(tiles));
 }
 
 export function handleToggleKeys(g: GameFrameHost, tiles: TileManager): void {
