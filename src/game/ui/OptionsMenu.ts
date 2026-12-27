@@ -21,7 +21,7 @@ import {
   type PadInput,
 } from '../input/padBindings';
 import type { QualityLevel } from '../visuals/Quality';
-import { saveQualityLevel } from '../visuals/Quality';
+import { QUALITY, saveQualityLevel } from '../visuals/Quality';
 
 const REBINDABLE: InputAction[] = [
   'throttle', 'brake', 'steer_left', 'steer_right', 'handbrake', 'clutch',
@@ -87,8 +87,8 @@ export class OptionsMenu {
 
         <div class="section-label" id="opt-section-graphics" tabindex="-1">Graphics</div>
         <div class="choice-row" id="opt-quality">
-          ${(['low','medium','high'] as QualityLevel[]).map((q) => `
-            <button type="button" class="choice ${s.quality===q?'selected':''}" data-quality="${q}"><strong>${q}</strong></button>`).join('')}
+          ${(['low', 'medium', 'high', 'ultra'] as QualityLevel[]).map((q) => `
+            <button type="button" class="choice ${s.quality===q?'selected':''}" data-quality="${q}"><strong>${QUALITY[q].label}</strong></button>`).join('')}
         </div>
 
         <div class="section-label" id="opt-section-time">Time &amp; weather</div>

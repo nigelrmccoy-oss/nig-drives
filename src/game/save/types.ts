@@ -1,3 +1,4 @@
+import type { QualityLevel } from '../visuals/Quality';
 /** Versioned save types for sandbox garage + driver profiles (career later). */
 
 export type TransmissionModeSave = 'auto' | 'stick_seq' | 'stick_h';
@@ -105,7 +106,7 @@ export interface GlobalSettings {
   app: 'nig-drives';
   gameVersion: string;
   updatedAt: string;
-  quality: 'low' | 'medium' | 'high';
+  quality: QualityLevel;
   /** Defaults applied to newly added garage cars. */
   assistsDefault: { abs: boolean; tcs: boolean; stability: boolean };
   units: { speed: 'kmh' | 'mph'; temp: 'c' | 'f' };

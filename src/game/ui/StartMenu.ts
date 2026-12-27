@@ -218,7 +218,7 @@ export class StartMenu {
 
         <div class="section-label">Graphics</div>
         <div class="choice-row" id="quality-choices">
-          ${(['low', 'medium', 'high'] as QualityLevel[])
+          ${(['low', 'medium', 'high', 'ultra'] as QualityLevel[])
             .map(
               (q) => `
             <button type="button" class="choice ${q === this.quality ? 'selected' : ''}" data-quality="${q}">
@@ -644,6 +644,8 @@ function qualityHint(q: QualityLevel): string {
     case 'medium':
       return 'Default · laptop iGPU · 1.25× res';
     case 'high':
-      return 'Discrete GPU · 1.5× res · 1K splat';
+      return 'Discrete GPU · RX 580 1080p · SSAO + 3-split CSM';
+    case 'ultra':
+      return 'RX 580 high-end · 4-split CSM · SSAO · AgX · max anisotropy';
   }
 }

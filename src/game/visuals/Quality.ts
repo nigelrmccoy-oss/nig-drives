@@ -1,8 +1,10 @@
 /**
- * v1.3.2 graphics presets. Medium is the default and is budgeted for a
- * Ryzen 7 7730U-class iGPU in Chrome (target ≥ 50 FPS).
+ * v1.3.2 graphics presets (extended for v1.9.0 Ultra).
+ * Medium stays the default (budgeted for a Ryzen 7 7730U-class iGPU in Chrome, target ≥ 50 FPS).
+ * High and Ultra are budgeted for a Radeon RX 580 8 GB at 1080p
+ * (ESTIMATE >= 50 FPS High, >= 40 FPS Ultra).
  */
-export type QualityLevel = 'low' | 'medium' | 'high';
+export type QualityLevel = 'low' | 'medium' | 'high' | 'ultra';
 
 export interface QualitySettings {
   level: QualityLevel;
@@ -27,6 +29,10 @@ export interface QualitySettings {
   drawDistance: number;
   /** Bloom pass (headlight/window glow). SMAA stays on at every level. */
   bloom: boolean;
+  /** Screen-space ambient occlusion contact shadows (High/Ultra). */
+  ssao: boolean;
+  /** Cascaded shadow map splits: 0 = single shadow map, 3 = High, 4 = Ultra. */
+  csmCascades: number;
 }
 
 export const QUALITY: Record<QualityLevel, QualitySettings> = {
@@ -44,6 +50,8 @@ export const QUALITY: Record<QualityLevel, QualitySettings> = {
     anisotropy: 2,
     drawDistance: 0.55,
     bloom: false,
+    ssao: false,
+    csmCascades: 0,
   },
   medium: {
     level: 'medium',
@@ -59,6 +67,8 @@ export const QUALITY: Record<QualityLevel, QualitySettings> = {
     anisotropy: 4,
     drawDistance: 0.8,
     bloom: true,
+    ssao: false,
+    csmCascades: 0,
   },
   high: {
     level: 'high',
@@ -74,16 +84,35 @@ export const QUALITY: Record<QualityLevel, QualitySettings> = {
     anisotropy: 8,
     drawDistance: 1,
     bloom: true,
+    ssao: true,
+    csmCascades: 3,
+  },
+  ultra: {
+    level: 'ultra',
+    label: 'Ultra',
+    pixelRatioCap: 2.0,
+    shadowMapSize: 2048,
+    nearRingRes: 256,
+    splatSize: 1024,
+    normals: true,
+    triplanar: true,
+    arm: true,
+    antiTile: true,
+    anisotropy: 16,
+    drawDistance: 1.15,
+    bloom: true,
+    ssao: true,
+    csmCascades: 4,
   },
 };
 
 const KEY = 'nigdrives.quality';
 
 function isLevel(v: unknown): v is QualityLevel {
-  return v === 'low' || v === 'medium' || v === 'high';
+  return v === 'low' || v === 'medium' || v === 'high' || v === 'ultra';
 }
 
-/** ?quality=low|medium|high overrides the saved choice (QA). */
+/** ?quality=low|medium|high|ultra overrides the saved choice (QA). */
 export function loadQualityLevel(): QualityLevel {
   try {
     const q = new URLSearchParams(window.location.search).get('quality');
