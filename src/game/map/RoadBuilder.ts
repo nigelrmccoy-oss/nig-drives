@@ -35,6 +35,7 @@ const TILE_M_BY_SET: Record<RoadSetName, number> = {
   paving: 2.4,
   gravel: 3.0,
   dirt: 3.0,
+  sidewalk: 2.6,
 };
 
 /** Lift asphalt slightly above DEM / terrain to avoid Z-fighting and sinking. */
@@ -351,6 +352,7 @@ export class RoadBuilder {
   private laneMat: THREE.MeshStandardMaterial;
   private edgeMat: THREE.MeshStandardMaterial;
   private curbMat: THREE.MeshStandardMaterial;
+  private sidewalkMat: THREE.MeshStandardMaterial;
   private sharedLaneTex: THREE.CanvasTexture;
   private sharedEdgeTex: THREE.CanvasTexture;
   private weather: WeatherPreset = 'clear';
@@ -393,6 +395,15 @@ export class RoadBuilder {
       polygonOffsetFactor: -3,
       polygonOffsetUnits: -3,
     });
+    this.sidewalkMat = new THREE.MeshStandardMaterial({
+      color: 0x9a9690,
+      name: 'sidewalk',
+      roughness: 0.78,
+      metalness: 0.04,
+      polygonOffset: true,
+      polygonOffsetFactor: -3,
+      polygonOffsetUnits: -3,
+    });
     // Pre-create common materials. v1.3.5: only asphalt up front; the rest are
     // generated one per task (or on first use) so start-up doesn't freeze.
     this.ensureMat('asphalt');
@@ -419,6 +430,24 @@ export class RoadBuilder {
       this.curbMat.color.setHex(0xd8d6d2);
       this.curbMat.roughness = 1;
       this.curbMat.needsUpdate = true;
+    }
+    // Step 301: use dedicated sidewalk PBR set when loaded, else fall back to concrete.
+    const sidewalk = this.textures.getRoadSet('sidewalk') ?? concrete;
+    if (sidewalk) {
+      const tile = TILE_M_BY_SET.sidewalk;
+      if (sidewalk === this.textures.getRoadSet('sidewalk')) {
+        for (const t of [sidewalk.albedo, sidewalk.normal, sidewalk.arm]) t.repeat.set(1 / tile, 1 / tile);
+      }
+      this.sidewalkMat.map = sidewalk.albedo;
+      this.sidewalkMat.normalMap = sidewalk.normal;
+      this.sidewalkMat.normalScale.set(0.75, 0.75);
+      this.sidewalkMat.roughnessMap = sidewalk.arm;
+      this.sidewalkMat.aoMap = sidewalk.arm;
+      this.sidewalkMat.aoMapIntensity = 0.55;
+      this.sidewalkMat.color.setHex(0xe2e0dc);
+      this.sidewalkMat.roughness = 1;
+      this.sidewalkMat.metalness = 0;
+      this.sidewalkMat.needsUpdate = true;
     }
   }
 
@@ -481,7 +510,15 @@ diffuseColor.rgb *= mix(1.0, 0.7, nigPuddle);`,
         .replace(
           '#include <roughnessmap_fragment>',
           `#include <roughnessmap_fragment>
-roughnessFactor = mix(roughnessFactor, 0.08, nigPuddle);`,
+// Step 302 (ESTIMATE): wet asphalt lowers roughness broadly and turns puddles mirror-smooth.
+roughnessFactor *= mix(1.0, 0.55, uWet);
+roughnessFactor = mix(roughnessFactor, 0.04, nigPuddle);`,
+        )
+        .replace(
+          '#include <lights_fragment_end>',
+          `#include <lights_fragment_end>
+// Step 302 (ESTIMATE): boost IBL/sky specular reflection in wet puddles (no SSR).
+reflectedLight.indirectSpecular *= mix(1.0, 1.85, nigPuddle);`,
         );
     };
     mat.customProgramCacheKey = () => 'nig-road-photo-v1';
@@ -540,6 +577,11 @@ roughnessFactor = mix(roughnessFactor, 0.08, nigPuddle);`,
     }
     // Wet look follows the same weather state that sets grip (rain → puddles + gloss)
     this.wetUniform.value = weather === 'rain' ? 1 : weather === 'snow' ? 0.25 : 0;
+    // Step 302 (ESTIMATE): raise envMapIntensity in rain so wet asphalt reflects the sky/IBL.
+    const envBoost = 1.0 + this.wetUniform.value * 1.15;
+    for (const mat of this.matsByKind.values()) {
+      mat.envMapIntensity = envBoost;
+    }
     if (weather === 'rain') {
       this.laneMat.roughness = 0.4;
     } else if (weather === 'snow') {
@@ -643,6 +685,7 @@ roughnessFactor = mix(roughnessFactor, 0.08, nigPuddle);`,
       laneGeos: [],
       edgeGeos: [],
       curbGeos: [],
+      sidewalkGeos: [],
       bridgeGeos: [],
       centerlines: [],
     };
@@ -709,7 +752,7 @@ roughnessFactor = mix(roughnessFactor, 0.08, nigPuddle);`,
           const face = buildStrip(cleaned, side, half, half + KERB_RAMP, 0, spec.kerbH, ROAD_Y_BIAS, gaps);
           if (face) acc.curbGeos.push(face);
           const top = buildStrip(cleaned, side, half + KERB_RAMP, half + spec.extent[side], spec.kerbH, spec.kerbH, ROAD_Y_BIAS, gaps);
-          if (top) acc.curbGeos.push(top);
+          if (top) acc.sidewalkGeos.push(top);
         } else if (spec.shoulder[side] > 0.1) {
           const sh = buildStrip(cleaned, side, half, half + spec.shoulder[side], 0, 0, ROAD_Y_BIAS, undefined);
           if (sh) {
@@ -772,6 +815,7 @@ roughnessFactor = mix(roughnessFactor, 0.08, nigPuddle);`,
     };
     for (const [kind, geos] of acc.geosByKind) add(geos, this.ensureMat(kind), `surface-${kind}`, true);
     add(acc.curbGeos, this.curbMat, 'curbs', true);
+    add(acc.sidewalkGeos, this.sidewalkMat, 'sidewalks', true);
     add(acc.bridgeGeos, this.curbMat, 'bridge-sides', true);
     add(acc.laneGeos, this.laneMat, 'lanes', false);
     add(acc.edgeGeos, this.edgeMat, 'edges', false);
@@ -793,6 +837,7 @@ roughnessFactor = mix(roughnessFactor, 0.08, nigPuddle);`,
     this.laneMat.dispose();
     this.edgeMat.dispose();
     this.curbMat.dispose();
+    this.sidewalkMat.dispose();
     this.sharedLaneTex.dispose();
     this.sharedEdgeTex.dispose();
   }
@@ -803,6 +848,7 @@ interface RoadAccumulator {
   laneGeos: THREE.BufferGeometry[];
   edgeGeos: THREE.BufferGeometry[];
   curbGeos: THREE.BufferGeometry[];
+  sidewalkGeos: THREE.BufferGeometry[];
   bridgeGeos: THREE.BufferGeometry[];
   centerlines: RoadCenterline[];
 }

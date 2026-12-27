@@ -20,6 +20,7 @@ R = ambient occlusion, G = roughness, B = metalness. No other edits.
 | `concrete/` | [Concrete Pavement](https://polyhaven.com/a/concrete_pavement) (`concrete_pavement`) | Charlotte Baglioni | concrete roads, curbs, bridge sides |
 | `paving/` | [Square Concrete Pavers](https://polyhaven.com/a/square_concrete_pavers) (`square_concrete_pavers`) | Amal Kumar | paving stones / cobblestone ways |
 | `gravel/` | [Rocky Trail](https://polyhaven.com/a/rocky_trail) (`rocky_trail`) | Amal Kumar | gravel / compacted ways |
+| `sidewalk/` | [Concrete Pavement 03](https://polyhaven.com/a/concrete_pavement_03) (`concrete_pavement_03`) | Charlotte Baglioni | urban sidewalks (v1.9.0, CC0 1.0, 1024×1024 WebP via `scripts/fetch-pbr-textures.sh`; KTX2 optional when `toktx`/`basisu` is installed) |
 
 | HDRI | Poly Haven asset | Author | Notes |
 |---|---|---|---|

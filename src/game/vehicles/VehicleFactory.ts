@@ -144,7 +144,7 @@ function fenderArch(g: THREE.Group, x: number, z: number, radius: number, bodyMa
 function buildGolf(): THREE.Group {
   const g = new THREE.Group();
   const body = paintMaterial(PAINT);
-  const bodyLow = std(PAINT_DARK, { roughness: 0.5, metalness: 0.28 });
+  const bodyLow = paintMaterial(PAINT_DARK);
   const dark = std(CLADDING, { metalness: 0.25, roughness: 0.62 });
   const glass = glassMat();
   const chrome = std(0xcfd4da, { metalness: 0.85, roughness: 0.18 });
@@ -534,9 +534,9 @@ function buildModel3(): THREE.Group {
  */
 function buildNewFlyerBus(hybrid: boolean): THREE.Group {
   const g = new THREE.Group();
-  const body = std(0xf3f5f7, { metalness: 0.22, roughness: 0.48 });
-  const blue = std(0x1a4780, { metalness: 0.18, roughness: 0.5 });
-  const green = std(hybrid ? 0x2a8a55 : 0x348a46, { metalness: 0.15, roughness: 0.55 });
+  const body = paintMaterial(0xf3f5f7);
+  const blue = paintMaterial(0x1a4780);
+  const green = paintMaterial(hybrid ? 0x2a8a55 : 0x348a46);
   const dark = std(0x16181c, { metalness: 0.2, roughness: 0.7 });
   const glass = glassMat();
   glass.opacity = 0.55;

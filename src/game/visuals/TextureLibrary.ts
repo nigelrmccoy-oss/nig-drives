@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js';
 import type { QualitySettings } from './Quality';
 import { FACADE_LAYERS } from './BuildingMaterial';
 
@@ -10,7 +11,7 @@ import { FACADE_LAYERS } from './BuildingMaterial';
  * its procedural canvas textures / vertex colours.
  */
 export const TERRAIN_LAYERS = ['grass', 'dirt', 'rock', 'snow'] as const;
-export type RoadSetName = 'asphalt' | 'concrete' | 'paving' | 'gravel' | 'dirt';
+export type RoadSetName = 'asphalt' | 'concrete' | 'paving' | 'gravel' | 'dirt' | 'sidewalk';
 const ROAD_SETS: RoadSetName[] = ['asphalt', 'concrete', 'paving', 'gravel', 'dirt'];
 
 export interface RoadTextureSet {
@@ -52,6 +53,7 @@ export class TextureLibrary {
   private loadedSplatSize = 0;
   /** v1.3.3 building facades + roofs (CC0 ambientCG), 512 px on every quality. */
   private facades: THREE.DataArrayTexture | null = null;
+  private ktx2Loader: KTX2Loader | null = null;
 
   constructor(quality: QualitySettings) {
     this.q = quality;
@@ -127,6 +129,23 @@ export class TextureLibrary {
         }),
       );
     }
+    // Step 300: load optional sidewalk PBR set (prefer KTX2 when present; keep concrete fallback if missing).
+    if (!this.roads.has('sidewalk') && !this.disposed) {
+      try {
+        const [albedo, normal, arm] = await Promise.all(
+          kinds.map((k) => this.loadRoadTexture(root + 'sidewalk/' + k, k === 'albedo')),
+        );
+        if (!this.disposed) {
+          this.roads.set('sidewalk', { albedo, normal, arm });
+        } else {
+          albedo.dispose();
+          normal.dispose();
+          arm.dispose();
+        }
+      } catch {
+        // Folder missing or unavailable — RoadBuilder keeps its existing concrete/paving fallback.
+      }
+    }
     if (this.disposed) return false;
 
     if (!this.facades) {
@@ -163,6 +182,31 @@ export class TextureLibrary {
     return true;
   }
 
+  /** Prefer .ktx2 next to .webp when present; otherwise decode .webp as today. */
+  private async loadRoadTexture(stemUrl: string, srgb: boolean): Promise<THREE.Texture> {
+    const ktx2Url = stemUrl + '.ktx2';
+    try {
+      const head = await fetch(ktx2Url, { method: 'HEAD' });
+      const ct = (head.headers.get('content-type') || '').toLowerCase();
+      if (head.ok && !ct.includes('text/html')) {
+        if (!this.ktx2Loader) {
+          this.ktx2Loader = new KTX2Loader();
+        }
+        const tex = await this.ktx2Loader.loadAsync(ktx2Url);
+        tex.wrapS = THREE.RepeatWrapping;
+        tex.wrapT = THREE.RepeatWrapping;
+        tex.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+        tex.anisotropy = this.q.anisotropy;
+        tex.needsUpdate = true;
+        return tex;
+      }
+    } catch {
+      // No KTX2 or loader unsupported — fall through to WebP.
+    }
+    const bmp = await fetchBitmap(stemUrl + '.webp');
+    return this.make2D(bmp, srgb);
+  }
+
   private make2D(bmp: ImageBitmap, srgb: boolean): THREE.Texture {
     const t = new THREE.Texture(bmp as unknown as HTMLImageElement);
     t.flipY = false; // already flipped at decode
@@ -191,6 +235,8 @@ export class TextureLibrary {
     this.terrain = null;
     this.facades?.dispose();
     this.facades = null;
+    this.ktx2Loader?.dispose();
+    this.ktx2Loader = null;
   }
 }
 
