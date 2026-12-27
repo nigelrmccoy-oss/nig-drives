@@ -161,7 +161,7 @@ export async function preloadScenery(
   res.aborted = signal.aborted;
   // Confirm the spawn tile is actually persisted.
   const { tx: sx, ty: sy } = latLonToTile(lat, lon);
-  const stored = await cacheGet<unknown>('v170:tile:' + tileKey(sx, sy));
+  const stored = (await cacheGet<unknown>('v190:tile:' + tileKey(sx, sy))) ?? (await cacheGet<unknown>('v170:tile:' + tileKey(sx, sy)));
   const ready = !res.aborted && res.roadsFailed === 0;
   onProgress({
     stage: 'ready',

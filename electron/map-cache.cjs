@@ -116,6 +116,18 @@ exports.installMapCache = (ipc, dir, owner) => {
     let total = await ensureIndex();
     return { count: index.size, bytes: total };
   });
+  handle('delete', async key => {
+    const name = filename(key);
+    try {
+      await fs.unlink(name);
+      index.delete(path.basename(name));
+      indexDirty = true;
+      await saveIndex();
+    } catch (e) {
+      if (e.code !== 'ENOENT') throw e;
+    }
+    return true;
+  });
   handle('clear', async () => {
     for (const n of await files()) await fs.unlink(path.join(dir, n));
     index.clear();

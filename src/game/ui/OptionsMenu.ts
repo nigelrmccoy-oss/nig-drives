@@ -1,4 +1,6 @@
 import { cacheStats, clearMapCache, hasDiskCache, setDiskCapGb } from '../map/OverpassCache';
+import { cityCacheStatus, clearCityCache, formatCityCache } from '../map/CityCache';
+import { CITIES, DEFAULT_CITY_ID } from '../cities';
 import { loadSettings, saveSettings } from '../save/settings';
 import {
   ACTION_LABELS,
@@ -122,6 +124,8 @@ export class OptionsMenu {
         <p class="hint-line">Real OSM roads and open elevation stay until you clear them. Browser quota applies. Imagery uses HTTP caching only.</p>
         <div class="choice-row"><button type="button" class="choice ${s.aerialOnStart ? 'selected' : ''}" data-aerial="1"><strong>Aerial on at start</strong><span>Ontario imagery or Bing via Cesium ion</span></button><button type="button" class="choice ${s.aerialOnStart ? '' : 'selected'}" data-aerial="0"><strong>Aerial off at start</strong><span>I toggles it while driving</span></button></div>
         <button type="button" id="opt-clear-map">Clear map cache…</button>
+        <p class="hint-line" id="opt-city-cache">Checking selected city cache…</p>
+        <button type="button" id="opt-clear-city" class="secondary-btn">Clear city cache…</button>
         <div class="choice-row"><button type="button" class="choice ${s.realisticFuel ? 'selected' : ''}" data-realistic-fuel="1"><strong>Realistic fuel/charge</strong><span>Tank or battery from real specs (ESTIMATE if unsourced); running out stops the car; refuel/recharge at mapped stations.</span></button><button type="button" class="choice ${s.realisticFuel ? '' : 'selected'}" data-realistic-fuel="0"><strong>Unlimited fuel</strong><span>Never run out</span></button></div>
         ${hasDiskCache() ? `<div class="choice-row" id="opt-map-cap">${[8, 16, 32, 64, 0].map((gb) => `<button type="button" class="choice ${(s.mapCapGb ?? 16) === gb ? 'selected' : ''}" data-mapcap="${gb}"><strong>${gb === 0 ? 'Unlimited' : gb + ' GB'}</strong><span>Disk limit</span></button>`).join('')}</div>` : ''}
         <div class="section-label" id="opt-section-keyboard" tabindex="-1">Key binds (click, then press a key)</div>
@@ -163,6 +167,25 @@ export class OptionsMenu {
       const label = this.root.querySelector('#opt-cache-info');
       if (label) label.textContent = `${s.count} tiles / records · ${(s.bytes / 1048576).toFixed(1)} MiB · ${s.notice || 'saved permanently (subject to browser storage policy)'}`;
     }).catch(() => { const label = this.root.querySelector('#opt-cache-info'); if (label) label.textContent = 'Map storage unavailable'; });
+    const cityId = loadSettings().lastCityId;
+    const city = CITIES.find((c) => c.id === cityId) ?? CITIES.find((c) => c.id === DEFAULT_CITY_ID)!;
+    const showCity = () => cityCacheStatus(city).then((st) => {
+      const label = this.root.querySelector('#opt-city-cache');
+      if (label) label.textContent = formatCityCache(city, st) + ' (within 6 km of the spawn)';
+    }).catch(() => { const label = this.root.querySelector('#opt-city-cache'); if (label) label.textContent = 'City cache unavailable'; });
+    void showCity();
+    this.root.querySelector('#opt-clear-city')?.addEventListener('click', () => {
+      if (!confirm('Clear cached roads, terrain and imagery for ' + city.name + ' only? Other cities stay cached.')) return;
+      void clearCityCache(city).then((n) => {
+        const label = this.root.querySelector('#opt-city-cache');
+        if (label) label.textContent = 'Removed ' + n + ' cached tiles for ' + city.name;
+        void cacheStats().then((s) => {
+          const info = this.root.querySelector('#opt-cache-info');
+          if (info) info.textContent = s.count + ' tiles / records · ' + (s.bytes / 1048576).toFixed(1) + ' MiB · ' + (s.notice || 'saved permanently (subject to browser storage policy)');
+        });
+        window.setTimeout(() => void showCity(), 1500);
+      });
+    });
     this.root.querySelector('#opt-clear-map')?.addEventListener('click', () => {
       if (confirm('Clear ALL saved roads and elevation? Offline areas will need downloading again.')) void clearMapCache().then(() => this.render());
     });

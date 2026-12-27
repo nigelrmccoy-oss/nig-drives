@@ -28,6 +28,7 @@ import {
 } from '../save/drivers';
 import { stockGarageCar } from '../save/garage';
 import { loadSettings, saveSettings } from '../save/settings';
+import { cityCacheStatus, formatCityCache } from '../map/CityCache';
 import type { CompoundId } from '../save/types';
 import { carBuildFromGarage, type CarBuild } from '../tuning/CarBuild';
 import { COMPOUND_ORDER, COMPOUNDS } from '../tuning/compounds';
@@ -92,6 +93,25 @@ export class StartMenu {
     this.root.id = 'menu';
     parent.appendChild(this.root);
     this.render();
+  }
+
+  /** v1.9.0: compact cache-status badge for the selected city. */
+  private cacheBadgeSeq = 0;
+  private refreshCacheBadge(): void {
+    const el = this.root.querySelector('#city-cache-badge');
+    const city = CITIES.find((c) => c.id === this.cityId);
+    if (!el || !city) return;
+    const seq = ++this.cacheBadgeSeq;
+    el.textContent = 'Checking ' + city.name + ' cache…';
+    cityCacheStatus(city)
+      .then((s) => {
+        const now = this.root.querySelector('#city-cache-badge');
+        if (now && seq === this.cacheBadgeSeq) now.textContent = formatCityCache(city, s);
+      })
+      .catch(() => {
+        const now = this.root.querySelector('#city-cache-badge');
+        if (now && seq === this.cacheBadgeSeq) now.textContent = city.name + ' cache: unavailable';
+      });
   }
 
   private render(): void {
@@ -276,6 +296,7 @@ export class StartMenu {
           <span><strong>Download &amp; cache scenery before driving</strong><br>
           <span style="font-size:0.82em;opacity:0.8">Waits until the selected area's roads, terrain and Ontario aerial imagery are saved to the local map cache, then opens the drive. You can skip if the map servers are slow.</span></span>
         </label>
+        <p class="hint-line cache-badge" id="city-cache-badge" role="status" aria-live="polite" style="display:inline-block;margin:0 0 10px;padding:3px 10px;border:1px solid #3a4a6a;border-radius:999px;font-size:0.82em;opacity:0.9">Checking city cache…</p>
 
         <div class="menu-actions">
           <button type="button" id="start-btn">
@@ -406,9 +427,12 @@ export class StartMenu {
       });
     });
 
+    this.refreshCacheBadge();
     this.root.querySelectorAll('[data-city]').forEach((btn) => {
       btn.addEventListener('click', () => {
         this.cityId = (btn as HTMLElement).dataset.city!;
+        saveSettings({ lastCityId: this.cityId });
+        this.refreshCacheBadge();
         this.root.querySelectorAll('[data-city]').forEach((b) => b.classList.remove('selected'));
         btn.classList.add('selected');
       });
@@ -584,6 +608,7 @@ export class StartMenu {
   show(): void {
     this.root.classList.remove('hidden');
     this.showPreview();
+    this.refreshCacheBadge();
   }
 
   isHidden(): boolean {

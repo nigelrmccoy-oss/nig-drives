@@ -12,6 +12,7 @@ interface DiskCache {
   put(row: Row): Promise<void>;
   stats(): Promise<{ count: number; bytes: number }>;
   clear(): Promise<void>;
+  delete?(key: string): Promise<void>;
   setCap?(bytes: number): Promise<number>;
 }
 declare global { interface Window { mapCache?: DiskCache } }
@@ -158,6 +159,37 @@ export async function clearMapCache(): Promise<void> {
     });
   }
   cacheNotice = '';
+}
+
+/** v1.9.0: delete specific cache rows (used by "Clear city cache"). Returns how many existed. */
+export async function cacheDeleteMany(keys: string[]): Promise<number> {
+  let removed = 0;
+  const native = disk();
+  if (native) {
+    if (!native.delete) return 0; // older Electron preload without per-key delete
+    for (const key of keys) {
+      try {
+        if (await native.get(key)) { await native.delete(key); removed++; }
+      } catch { /* fail soft */ }
+    }
+    return removed;
+  }
+  const db = await openDb();
+  if (!db) return 0;
+  for (const key of keys) {
+    await new Promise<void>((resolve) => {
+      try {
+        const tx = db.transaction(STORE, 'readwrite');
+        const store = tx.objectStore(STORE);
+        const g = store.getKey(key);
+        g.onsuccess = () => { if (g.result !== undefined) { store.delete(key); removed++; } };
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => resolve();
+        tx.onabort = () => resolve();
+      } catch { resolve(); }
+    });
+  }
+  return removed;
 }
 
 const refreshing = new Set<string>();

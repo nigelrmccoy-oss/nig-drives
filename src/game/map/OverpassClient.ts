@@ -657,7 +657,7 @@ export class OverpassClient {
             if (done) return;
             lastErr = err;
             const status = err instanceof OverpassHttpError ? err.status : 0;
-            if (viaProxy && (status === 404 || status === 405 || err instanceof SyntaxError)) {
+            if (viaProxy && (status === 404 || status === 405 || status === 501 || err instanceof SyntaxError)) {
               // No same-origin proxy (static hosting): go direct from now on
               proxiesUsable = false;
               tried.delete(m); // The direct endpoint has not been attempted yet.

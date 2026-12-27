@@ -4,5 +4,6 @@ contextBridge.exposeInMainWorld('mapCache', {
   put: row => ipcRenderer.invoke('map-cache:put', row),
   stats: () => ipcRenderer.invoke('map-cache:stats'),
   clear: () => ipcRenderer.invoke('map-cache:clear'),
+  delete: key => ipcRenderer.invoke('map-cache:delete', key),
   setCap: bytes => ipcRenderer.invoke('map-cache:setCap', bytes),
 });

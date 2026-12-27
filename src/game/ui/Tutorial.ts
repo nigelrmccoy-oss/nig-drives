@@ -21,6 +21,18 @@ export class Tutorial {
     this.root.id = 'tutorial';
     this.root.className = 'overlay-menu hidden';
     parent.appendChild(this.root);
+    // v1.9.0: Esc skips the tutorial and remembers the dismissal, same as Skip.
+    window.addEventListener(
+      'keydown',
+      (e) => {
+        if (this.visible && e.key === 'Escape') {
+          e.preventDefault();
+          e.stopPropagation();
+          this.finish();
+        }
+      },
+      true,
+    );
   }
 
   /** Start if first run (tutorialDone false), or force. */
@@ -51,7 +63,7 @@ export class Tutorial {
         <p class="tagline"><strong>${s.title}</strong></p>
         <p class="hint-line">${s.body}</p>
         <div class="choice-row">
-          <button type="button" class="choice" id="tut-skip"><strong>Skip</strong><span>Don't show again</span></button>
+          <button type="button" class="choice" id="tut-skip"><strong>Skip tutorial</strong><span>Don't show again · Esc</span></button>
           <button type="button" class="choice selected" id="tut-next"><strong>${this.step + 1 >= STEPS.length ? 'Done' : 'Next'}</strong></button>
         </div>
       </div>`;
