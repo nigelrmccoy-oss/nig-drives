@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { WATER_RIPPLE_GLSL } from '../visuals/ShaderChunks';
+import { peekLandCover, sampleLandCover, type LandCoverClass } from './LandCover';
 
 /**
  * v1.3.2 terrain: three nested heightfield rings that follow the player.
@@ -37,6 +38,45 @@ export interface RingSample {
   park?: number;
   forest?: number;
   farm?: number;
+  /** Optional geographic coordinate for land-cover fallback when OSM landuse is missing. */
+  lat?: number;
+  lon?: number;
+}
+
+/**
+ * Step 288 (ESTIMATE blend): lean terrain splat weights toward the land-cover
+ * fallback class ONLY where OSM park/forest/farm/water weights are all ~0.
+ * Never overrides a tagged OSM area; null changes nothing.
+ */
+export function applyLandCoverFallback(
+  s: { verge: number; water: number; park: number; forest: number; farm: number },
+  cls: LandCoverClass | null | undefined,
+): void {
+  if (!cls) return;
+  if (s.water + s.park + s.forest + s.farm >= 0.05) return;
+  switch (cls) {
+    case 'trees':
+      s.forest = 0.65;
+      break;
+    case 'grass':
+      s.park = 0.55;
+      break;
+    case 'crop':
+      s.farm = 0.65;
+      break;
+    case 'bare':
+      s.verge = Math.max(s.verge, 0.55);
+      break;
+    case 'urban':
+      s.verge = Math.max(s.verge, 0.25);
+      break;
+    case 'water':
+      s.water = 0.6;
+      break;
+    case 'snow':
+      s.park = 0.15;
+      break;
+  }
 }
 
 export type RingHeightFn = (x: number, z: number) => RingSample;
@@ -54,6 +94,8 @@ export class TerrainRing {
   roadVersion = -1;
   lastBuildAt = 0;
   private generation = 0;
+  /** Optional local-to-latlon converter so terrain rings can query land-cover fallback. */
+  toLatLon: ((x: number, z: number) => { lat: number; lon: number }) | null = null;
   /** v1.3.5: water-plane height the skirt must stay ≥ 17 cm away from (NaN = none). */
   avoidPlaneY = Number.NaN;
   /** v1.3.5: last published vertex heights (for sampleHeight). */
@@ -142,11 +184,34 @@ export class TerrainRing {
           const s = heightAt(x, z);
           heights[j * n + i] = Number.isFinite(s.y) ? s.y : 0;
           const k0 = j * n + i;
-          verge[k0] = s.verge;
-          water[k0] = s.water ?? 0;
-          land[k0 * 3] = s.park ?? 0;
-          land[k0 * 3 + 1] = s.forest ?? 0;
-          land[k0 * 3 + 2] = s.farm ?? 0;
+          const splat = {
+            verge: s.verge,
+            water: s.water ?? 0,
+            park: s.park ?? 0,
+            forest: s.forest ?? 0,
+            farm: s.farm ?? 0,
+          };
+          if (splat.water + splat.park + splat.forest + splat.farm < 0.05) {
+            const ll =
+              s.lat !== undefined && s.lon !== undefined
+                ? { lat: s.lat, lon: s.lon }
+                : this.toLatLon
+                  ? this.toLatLon(x, z)
+                  : null;
+            if (ll) {
+              const cached = peekLandCover(ll.lat, ll.lon);
+              if (cached !== undefined) {
+                applyLandCoverFallback(splat, cached);
+              } else {
+                void sampleLandCover(ll.lat, ll.lon);
+              }
+            }
+          }
+          verge[k0] = splat.verge;
+          water[k0] = splat.water;
+          land[k0 * 3] = splat.park;
+          land[k0 * 3 + 1] = splat.forest;
+          land[k0 * 3 + 2] = splat.farm;
         }
         if (performance.now() - t0 > sliceMs) {
           await nextSlice();
