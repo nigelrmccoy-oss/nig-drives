@@ -20,6 +20,7 @@ import { loadSettings, saveSettings } from './save/settings';
 import { Environment, WEATHER_LABELS } from './weather/Environment';
 import { fetchLiveWeather } from './weather/LiveWeather';
 import { PostFX } from './visuals/PostFX';
+import { FpsLog } from './visuals/FpsLog';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
 import { QUALITY, loadQualityLevel, saveQualityLevel, type QualityLevel, type QualitySettings } from './visuals/Quality';
@@ -113,6 +114,7 @@ export class Game {
   private fpsFrames = 0;
   private fpsAcc = 0;
   private fps = 0;
+  private fpsLog = new FpsLog(20);
   offRouteFor = 0;
   lastRerouteAt = 0;
   signStreet = '';
@@ -418,6 +420,7 @@ export class Game {
 
     this.waterTime = 0;
     this.running = true;
+    this.fpsLog.start();
     this.lastT = performance.now();
     this.raf = requestAnimationFrame(this.frame);
 
@@ -707,6 +710,14 @@ export class Game {
       this.fpsAcc = 0;
       this.hud.setFps(this.fps, this.quality.label);
     }
+    this.fpsLog.record(
+      rawDt,
+      this.fps,
+      this.quality,
+      window.innerWidth,
+      window.innerHeight,
+      this.renderer.getPixelRatio(),
+    );
 
     this.input.poll(); // v1.4.0: gamepad (analog steer / pedals) once per frame
     if (this.input.consumePause()) {
@@ -1051,6 +1062,7 @@ export class Game {
   }
   private stopLoop(): void {
     this.running = false;
+    this.fpsLog.stop();
     cancelAnimationFrame(this.raf);
   }
 
