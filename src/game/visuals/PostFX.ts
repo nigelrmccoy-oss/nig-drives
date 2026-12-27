@@ -3,18 +3,17 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { SMAAPass } from 'three/addons/postprocessing/SMAAPass.js';
+import { SSAOPass } from 'three/addons/postprocessing/SSAOPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 
-// import { SSAOEffect } from 'three/examples/jsm/postprocessing/SSAOEffect.js'; // Removed import
-
 /**
- * Light bloom (headlights / windows) + SMAA. Tone mapping lives on the renderer
- * and is applied by OutputPass so we don't double-map.
+ * SSAO contact shadows (High/Ultra) + light bloom (headlights / windows) + SMAA.
+ * Tone mapping lives on the renderer and is applied by OutputPass so we don't double-map.
  */
 export class PostFX {
   readonly composer: EffectComposer;
+  private ssao: SSAOPass;
   private bloom: UnrealBloomPass;
-  // private ssao: SSAOEffect; // Removed private variable
 
   constructor(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera) {
     this.composer = new EffectComposer(renderer);
@@ -23,9 +22,18 @@ export class PostFX {
 
     const size = new THREE.Vector2();
     renderer.getSize(size);
+
+    // Step 307: SSAO pass after RenderPass and before bloom; starts disabled (High/Ultra enables it).
+    this.ssao = new SSAOPass(scene, camera, Math.max(1, size.x), Math.max(1, size.y));
+    this.ssao.kernelRadius = 8;
+    this.ssao.minDistance = 0.005; // ESTIMATE
+    this.ssao.maxDistance = 0.1;   // ESTIMATE
+    this.ssao.output = SSAOPass.OUTPUT.Default;
+    this.ssao.enabled = false;
+    this.composer.addPass(this.ssao);
+
     this.bloom = new UnrealBloomPass(size, 0.18, 0.32, 0.86);
     this.composer.addPass(this.bloom);
-    // this.ssao = new SSAOEffect(scene, camera, renderer.getPixelRatio(), 512); // Removed instantiation
     this.composer.addPass(new SMAAPass());
     this.composer.addPass(new OutputPass());
   }
@@ -42,13 +50,14 @@ export class PostFX {
     this.bloom.enabled = on;
   }
 
-  // setSSAOEnabled(on: boolean): void {
-  //   this.ssao.enabled = on;
-  // }
+  setSSAOEnabled(on: boolean): void {
+    this.ssao.enabled = on;
+  }
 
   setSize(width: number, height: number, pixelRatio: number): void {
     this.composer.setPixelRatio(pixelRatio);
     this.composer.setSize(width, height);
+    this.ssao.setSize(width, height);
   }
 
   render(): void {

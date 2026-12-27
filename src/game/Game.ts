@@ -166,7 +166,7 @@ export class Game {
     room.dispose();
     this.loadSkyHdri();
 
-    this.env = new Environment(this.scene);
+    this.env = new Environment(this.scene, this.renderer, this.camera);
     this.post = new PostFX(this.renderer, this.scene, this.camera);
     this.textures = new TextureLibrary(this.quality);
     // Start fetching the CC0 photo textures while the menu is up
@@ -261,8 +261,16 @@ export class Game {
     this.renderer.setSize(window.innerWidth, window.innerHeight);
     this.post.setSize(window.innerWidth, window.innerHeight, pr);
     this.post.setBloomEnabled(q.bloom);
+    // Step 295: enable SSAO and cascaded shadows from the quality preset.
+    this.post.setSSAOEnabled(q.ssao);
     this.env.setShadowMapSize(q.shadowMapSize);
+    this.env.setCascades(q.csmCascades);
     this.env.setDrawDistance(q.drawDistance);
+    // Step 296: AgX tone mapping on High/Ultra when available; keep ACES on Low/Medium (sRGB unchanged).
+    const useAgX = (q.level === 'high' || q.level === 'ultra') && 'AgXToneMapping' in THREE;
+    this.renderer.toneMapping = useAgX ? THREE.AgXToneMapping : THREE.ACESFilmicToneMapping;
+    // ESTIMATE: slight exposure trim for AgX so midday highlights keep contrast.
+    this.renderer.toneMappingExposure = useAgX ? 1.04 : 1.08;
     this.textures?.setQuality(q);
   }
 

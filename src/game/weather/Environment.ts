@@ -3,6 +3,7 @@ import { Sky } from 'three/addons/objects/Sky.js';
 import { moonPhase, moonPose, sunPose } from './astro';
 import { Stars } from './Stars';
 import type { LiveConditions } from './LiveWeather';
+import { CascadedShadows } from '../visuals/CascadedShadows';
 
 export type WeatherPreset = 'clear' | 'rain' | 'snow';
 
@@ -84,9 +85,26 @@ export class Environment {
   private stars: Stars;
   // Step 281
   private live: { cloud: number; precip: 'none' | 'rain' | 'snow'; visibilityM: number } | null = null;
+  // Step 293: Cascaded shadow maps (active when csmCascades > 0).
+  private renderer: THREE.WebGLRenderer | null = null;
+  private camera: THREE.Camera | null = null;
+  private csm: CascadedShadows | null = null;
+  private csmTargetCascades = 0;
+  private shadowMapSize = 1536;
+  private followPos = new THREE.Vector3();
+  // Step 298: Dynamic PMREM IBL generated from the Preetham Sky on noticeable sun/weather changes.
+  private iblPmrem: THREE.PMREMGenerator | null = null;
+  private iblScene: THREE.Scene | null = null;
+  private iblSky: Sky | null = null;
+  private iblSkyFade: { value: number } = { value: 1 };
+  private iblTarget: THREE.WebGLRenderTarget | null = null;
+  private lastIblKey = '';
+  private lastIblElev = Number.NaN;
 
-  constructor(scene: THREE.Scene) {
+  constructor(scene: THREE.Scene, renderer?: THREE.WebGLRenderer, camera?: THREE.Camera) {
     this.scene = scene;
+    this.renderer = renderer ?? null;
+    this.camera = camera ?? null;
 
     this.hemi = new THREE.HemisphereLight(0xb8d4ff, 0x3a4a32, 0.9);
     scene.add(this.hemi);
@@ -364,11 +382,55 @@ export class Environment {
 
   /** v1.5.0b: draw distance scale (fog near/far) from the quality preset. */
   setDrawDistance(s: number): void {
-    this.drawDistance = Math.max(0.3, Math.min(1, s));
+    this.drawDistance = Math.max(0.3, Math.min(1.5, s));
+  }
+
+  /** Step 293: store camera (and optionally renderer) when not passed to constructor. */
+  setCamera(camera: THREE.Camera, renderer?: THREE.WebGLRenderer): void {
+    this.camera = camera;
+    if (renderer) this.renderer = renderer;
+    if (this.csmTargetCascades > 0 && !this.csm) {
+      this.setCascades(this.csmTargetCascades);
+    }
+  }
+
+  /** Step 293: enable CSM with n splits when n > 0, or dispose and keep the single shadow map when n === 0. */
+  setCascades(n: number): void {
+    const count = n > 0 ? Math.max(3, Math.min(4, Math.round(n))) : 0;
+    this.csmTargetCascades = count;
+    if (count === 0) {
+      if (this.csm) {
+        this.csm.dispose();
+        this.csm = null;
+      }
+      this.sun.visible = true;
+      this.sun.castShadow = this.dayFactor() > 0.12;
+      this.setShadowMapSize(this.shadowMapSize);
+      return;
+    }
+    if (this.csm && this.csm.cascades === count) return;
+    if (this.csm) {
+      this.csm.dispose();
+      this.csm = null;
+    }
+    if (!this.renderer || !this.camera) return;
+    this.csm = new CascadedShadows(this.renderer, this.scene, this.camera, this.sun, {
+      cascades: count,
+      shadowMapSize: this.shadowMapSize,
+    });
   }
 
   /** v1.3.2 quality presets. */
   setShadowMapSize(size: number): void {
+    this.shadowMapSize = size;
+    if (this.csm) {
+      // Rebuild cascades at the new shadow map size if needed.
+      const count = this.csm.cascades;
+      this.csm.dispose();
+      this.csm = null;
+      this.setCascades(count);
+      return;
+    }
     if (this.sun.shadow.mapSize.x === size) return;
     this.sun.shadow.mapSize.set(size, size);
     this.sun.shadow.map?.dispose();
@@ -417,6 +479,10 @@ export class Environment {
     }
     this.sun.target.position.set(followX, followY, followZ);
     this.sun.target.updateMatrixWorld();
+    if (this.csm) {
+      this.followPos.set(followX, followY, followZ);
+      this.csm.update(this.followPos);
+    }
     this.moon.target.position.set(followX, followY, followZ);
     this.moon.target.updateMatrixWorld();
     this.fill.position.set(followX - 50, followY + 28, followZ - 30);
@@ -470,18 +536,38 @@ export class Environment {
     // Step 276: the Sky mesh is the visible background (scene.environment still comes from the HDRI).
     this.scene.background = null;
     this.updateSky();
+    // Step 297: aerial perspective / distance haze blended to match the Preetham Sky horizon colour.
+    // Coefficients are ESTIMATE tuned so distant terrain dissolves into the visible sky.
+    const hazeColor = new THREE.Color().copy(horizon);
+    const elDegForHaze = (this.sunElevationRad * 180) / Math.PI;
+    if (elDegForHaze > -4 && elDegForHaze < 14 && weather === 'clear') {
+      // Warm Rayleigh/Mie scattering near the horizon at dawn & dusk (ESTIMATE).
+      const warmK = 1 - Math.abs(elDegForHaze - 4) / 10;
+      if (warmK > 0) hazeColor.lerp(new THREE.Color(0xf4b684), 0.32 * warmK * (1 - 0.6 * cloud));
+    } else if (elDegForHaze >= 14 && weather === 'clear') {
+      // Subtle cool aerial scattering toward the Preetham horizon in midday clear air (ESTIMATE).
+      hazeColor.lerp(new THREE.Color(0xc8dcf0), 0.28 * (1 - 0.5 * cloud));
+    }
+    if (cloud > 0) {
+      hazeColor.lerp(new THREE.Color(0x9aa6b4), 0.35 * cloud * (0.25 + 0.75 * dayFactor));
+    }
+    // Scale haze luminance down with twilight skyFade so night terrain fades into the dark sky.
+    hazeColor.multiplyScalar(0.18 + 0.82 * this.skyFade.value);
+
     if (!this.scene.fog) {
-      this.scene.fog = new THREE.Fog(horizon.getHex(), 160, 900);
+      this.scene.fog = new THREE.Fog(hazeColor.getHex(), 160, 900);
     } else if (this.scene.fog instanceof THREE.Fog) {
-      this.scene.fog.color.copy(horizon);
+      this.scene.fog.color.copy(hazeColor);
       // v1.3.2: pushed out so the next hill and the distant skyline read (was 180→980 m)
       // v1.5.0b: clear air reaches the far ring edge (8 km) so crests and skyline read at full distance;
       // the preset's draw distance only scales clear weather (rain / snow stay short for mood).
+      // Step 297: aerial haze starts a touch closer on hazy/cloudy days while still scaling with drawDistance.
       const dd = weather === 'clear' ? this.drawDistance : 1;
-      let near = weather === 'snow' ? 90 : weather === 'rain' ? 150 : 450 * dd;
-      let far = weather === 'snow' ? 900 : weather === 'rain' ? 1600 : 8200 * dd;
+      const cloudTighten = 1 - 0.25 * cloud; // ESTIMATE
+      let near = weather === 'snow' ? 90 : weather === 'rain' ? 150 : 380 * dd * cloudTighten;
+      let far = weather === 'snow' ? 900 : weather === 'rain' ? 1600 : 8200 * dd * cloudTighten;
       if (this.live) {
-        // Step 281 (ESTIMATE mapping): fog far ≈ reported visibility, tightened by cloud cover;
+        // Step 281 (ESTIMATE mapping): live visibilityM still wins for near/far;
         // never pushed beyond the preset's own distances.
         const visFar = THREE.MathUtils.clamp(this.live.visibilityM, 150, 8200) * (1 - 0.35 * cloud);
         far = Math.min(far, visFar);
@@ -498,7 +584,7 @@ export class Environment {
 
     this.sun.intensity = Math.max(0.04, dayFactor * (weather === 'clear' ? 1.52 : 0.8));
     this.sun.color.set(dayFactor > 0.38 ? 0xfff3d8 : dayFactor > 0.18 ? 0xffb070 : 0x8899cc);
-    this.sun.castShadow = dayFactor > 0.12;
+    this.sun.castShadow = !this.csm && dayFactor > 0.12;
     if (this.live) {
       // Cloud cover dims direct sun (ESTIMATE).
       this.sun.intensity *= 1 - 0.6 * cloud;
@@ -574,6 +660,58 @@ export class Environment {
     fade *= 1 - 0.35 * cloud;
     if (weather !== 'clear') fade *= 0.8;
     this.skyFade.value = fade;
+    this.maybeUpdateIbl(weather, cloud);
+  }
+
+  /**
+   * Step 298: Generate a PMREM environment map from the Preetham Sky when sun elevation
+   * changes by a noticeable amount (~4.5° ESTIMATE, a few updates per day-cycle or on clock jumps)
+   * or weather/cloud shifts. Leaves the existing Poly Haven HDRI in place if PMREM fails.
+   */
+  private maybeUpdateIbl(weather: WeatherPreset, cloud: number): void {
+    if (!this.renderer) return;
+    const cloudBucket = Math.round(cloud * 4);
+    const key = weather + ':' + cloudBucket;
+    const elevDelta = Math.abs(this.sunElevationRad - this.lastIblElev);
+    // ESTIMATE: ~0.08 rad (~4.6 deg) gives ~10-15 updates across a day cycle without per-frame cost.
+    if (Number.isFinite(this.lastIblElev) && elevDelta < 0.08 && key === this.lastIblKey) return;
+
+    try {
+      if (!this.iblPmrem) {
+        this.iblPmrem = new THREE.PMREMGenerator(this.renderer);
+        this.iblPmrem.compileCubemapShader();
+      }
+      if (!this.iblScene || !this.iblSky) {
+        this.iblScene = new THREE.Scene();
+        this.iblSky = new Sky();
+        this.iblSky.scale.setScalar(100);
+        const mat = this.iblSky.material as THREE.ShaderMaterial;
+        mat.uniforms.uSkyFade = this.iblSkyFade;
+        mat.fragmentShader = mat.fragmentShader
+          .replace('uniform float mieDirectionalG;', 'uniform float mieDirectionalG;\nuniform float uSkyFade;')
+          .replace('gl_FragColor = vec4( retColor, 1.0 );', 'gl_FragColor = vec4( retColor * uSkyFade, 1.0 );');
+        mat.needsUpdate = true;
+        this.iblScene.add(this.iblSky);
+      }
+      const srcU = (this.pbrSky.material as THREE.ShaderMaterial).uniforms;
+      const dstU = (this.iblSky.material as THREE.ShaderMaterial).uniforms;
+      dstU.turbidity.value = srcU.turbidity.value;
+      dstU.rayleigh.value = srcU.rayleigh.value;
+      dstU.mieCoefficient.value = srcU.mieCoefficient.value;
+      dstU.mieDirectionalG.value = srcU.mieDirectionalG.value;
+      (dstU.sunPosition.value as THREE.Vector3).copy(srcU.sunPosition.value as THREE.Vector3);
+      // Night dims IBL while keeping a small floor (0.14 ESTIMATE) so car paint still has something to reflect.
+      this.iblSkyFade.value = Math.max(0.14, this.skyFade.value);
+
+      const nextTarget = this.iblPmrem.fromScene(this.iblScene, 0.04);
+      this.scene.environment = nextTarget.texture;
+      this.iblTarget?.dispose();
+      this.iblTarget = nextTarget;
+      this.lastIblElev = this.sunElevationRad;
+      this.lastIblKey = key;
+    } catch {
+      // Leave the existing HDRI in place if PMREM fails.
+    }
   }
 
   private updateParticles(dt: number, x: number, z: number, groundY: number): void {
@@ -625,6 +763,7 @@ export class Environment {
       this.stars.points,
       this.rain,
       this.snow,
+      ...(this.csm ? this.csm.getOwnedObjects() : []),
     ];
   }
 
@@ -638,5 +777,16 @@ export class Environment {
     this.pbrSky.geometry.dispose();
     (this.pbrSky.material as THREE.Material).dispose();
     this.stars.dispose();
+    this.csm?.dispose();
+    this.csm = null;
+    this.iblTarget?.dispose();
+    this.iblTarget = null;
+    if (this.iblSky) {
+      this.iblSky.geometry.dispose();
+      (this.iblSky.material as THREE.Material).dispose();
+      this.iblSky = null;
+    }
+    this.iblPmrem?.dispose();
+    this.iblPmrem = null;
   }
 }
