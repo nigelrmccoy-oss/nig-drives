@@ -10,6 +10,8 @@ import { isWaterTags, type OsmArea } from './OverpassClient';
 import { StreetLabels } from './StreetLabels';
 import { TrafficControls } from './TrafficControls';
 import { ExitSigns } from './ExitSigns';
+import { Trees, type TreePoint } from './Trees';
+import { StreetLights } from './StreetLights';
 import { ElevationSampler } from './ElevationSampler';
 import { effectiveGrip, profileForKind, type SurfaceKind, type SurfaceProfile } from './RoadSurface';
 import {
@@ -260,6 +262,8 @@ export class TileManager {
   readonly streetLabels = new StreetLabels();
   readonly controls = new TrafficControls();
   readonly exits = new ExitSigns();
+  readonly trees: Trees;
+  readonly streetLights: StreetLights;
 
   constructor(
     scene: THREE.Scene,
@@ -322,6 +326,11 @@ export class TileManager {
     scene.add(this.streetLabels.group);
     scene.add(this.controls.group);
     scene.add(this.exits.group);
+    const treeLod = quality.label === 'Low' ? 220 : 320;
+    this.trees = new Trees(treeLod);
+    scene.add(this.trees.group);
+    this.streetLights = new StreetLights(quality.label === 'Low' ? 200 : 280);
+    scene.add(this.streetLights.group);
     for (const sampler of [this.elevation, this.midElevation, this.coarseElevation]) {
       sampler.onTileLoaded(() => {
         this.demDirty = true;
@@ -829,6 +838,8 @@ export class TileManager {
     this.updateTerrain(playerX, playerZ);
     this.updateSightCulling(playerX, playerZ, tx, ty);
     this.sat.update(playerX, playerZ);
+    this.trees.update(playerX, playerZ);
+    this.streetLights.update(playerX, playerZ);
     this.water.mesh.position.x = playerX;
     this.water.mesh.position.z = playerZ;
   }
@@ -950,6 +961,8 @@ export class TileManager {
 
     this.controls.removeTile(key);
     this.exits.removeTile(key);
+    this.trees.removeTile(key);
+    this.streetLights.removeTile(key);
     this.tiles.delete(key);
     this.rebuildCenterlineIndex();
     for (const n of neighbours) void this.reclaimSharedWays(n);
@@ -1436,6 +1449,8 @@ export class TileManager {
       const len = Math.hypot(b.x - a.x, b.z - a.z) || 1;
       return { x: hit.x, y: hit.y, z: hit.z, dirX: (b.x - a.x) / len, dirZ: (b.z - a.z) / len, halfW: (hit.line.width ?? 6) / 2 };
     });
+    this.plantTileTrees(key, result);
+    this.plantTileStreetLights(key, result);
     this.rebuildCenterlineIndex();
     if (!swap) this.scene.add(entry.group);
     this.checkGroundDrift(entry);
@@ -2017,8 +2032,66 @@ export class TileManager {
     this.onStatus?.({ loading, loaded, message });
   }
 
+  /** Step 285: plant instanced trees for OSM natural=tree nodes and forest/wood polygons. */
+  private plantTileTrees(key: string, result: OverpassResult): void {
+    this.trees.removeTile(key);
+    for (const n of result.trees ?? []) {
+      const p = this.origin.toLocal(n.lat, n.lon);
+      if (this.isWaterLocal(p.x, p.z) || this.onGroundRoad(p.x, p.z)) continue;
+      const y = this.groundHeight(p.x, p.z);
+      const h = Math.abs(Math.sin(p.x * 0.19 + p.z * 0.31) * 1000);
+      const scale = 0.85 + (h % 1) * 0.45;
+      const variant = Math.floor(h) % 3 === 0 ? 1 : 0;
+      this.trees.addTree(p.x, y, p.z, scale, variant, key);
+    }
+    const woodPts: TreePoint[] = [];
+    const tileCap = this.quality.label === 'Low' ? 110 : 220;
+    const step = 10; // ESTIMATE ~100 m² per cell
+    for (const area of result.areas ?? []) {
+      const t = area.tags;
+      if (t.landuse !== 'forest' && t.natural !== 'wood') continue;
+      const localParts = area.parts.map((part) => part.map((n) => this.origin.toLocal(n.lat, n.lon)));
+      const rings = assembleRings(localParts);
+      for (const pts of rings) {
+        if (pts.length < 3) continue;
+        let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
+        for (const q of pts) {
+          if (q.x < minX) minX = q.x;
+          if (q.x > maxX) maxX = q.x;
+          if (q.z < minZ) minZ = q.z;
+          if (q.z > maxZ) maxZ = q.z;
+        }
+        const x0 = Math.floor(minX / step) * step;
+        const z0 = Math.floor(minZ / step) * step;
+        for (let gx = x0; gx <= maxX && woodPts.length < tileCap * 3; gx += step) {
+          for (let gz = z0; gz <= maxZ && woodPts.length < tileCap * 3; gz += step) {
+            const j1 = Math.sin(gx * 12.9898 + gz * 78.233) * 43758.5453;
+            const j2 = Math.sin(gx * 39.346 + gz * 11.135) * 24634.6345;
+            const x = gx + (j1 - Math.floor(j1)) * step;
+            const z = gz + (j2 - Math.floor(j2)) * step;
+            if (!pointInPolyXZ(x, z, pts)) continue;
+            if (this.isWaterLocal(x, z) || this.onGroundRoad(x, z)) continue;
+            woodPts.push({ x, y: this.groundHeight(x, z), z });
+          }
+        }
+      }
+    }
+    if (woodPts.length) this.trees.addWoods(woodPts, tileCap, key);
+  }
+
+  /** Step 308: plant instanced street lamps for OSM highway=street_lamp nodes. */
+  private plantTileStreetLights(key: string, result: OverpassResult): void {
+    this.streetLights.removeTile(key);
+    for (const n of result.lamps ?? []) {
+      const p = this.origin.toLocal(n.lat, n.lon);
+      if (this.isWaterLocal(p.x, p.z)) continue;
+      this.streetLights.addLamp(p.x, this.groundHeight(p.x, p.z), p.z, key);
+    }
+  }
+
   setNightGlow(night: number): void {
     this.buildings.setNightGlow(night);
+    this.streetLights.setNight(night > 0.35);
   }
 
   dispose(): void {
@@ -2056,6 +2129,10 @@ export class TileManager {
     this.scene.remove(this.controls.group);
     this.exits.dispose();
     this.scene.remove(this.exits.group);
+    this.trees.dispose();
+    this.scene.remove(this.trees.group);
+    this.streetLights.dispose();
+    this.scene.remove(this.streetLights.group);
     this.elevation.dispose();
     this.coarseElevation.dispose();
     this.midElevation.dispose();
@@ -2107,4 +2184,16 @@ function greatLakeAt(lat: number, lon: number, originAbs: number): { name: strin
     if (originAbs - l.level < 120) return l;
   }
   return null;
+}
+
+function pointInPolyXZ(x: number, z: number, pts: Array<{ x: number; z: number }>): boolean {
+  let inside = false;
+  for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+    const a = pts[j];
+    const b = pts[i];
+    if ((b.z > z) !== (a.z > z) && x < ((a.x - b.x) * (z - b.z)) / (a.z - b.z) + b.x) {
+      inside = !inside;
+    }
+  }
+  return inside;
 }
