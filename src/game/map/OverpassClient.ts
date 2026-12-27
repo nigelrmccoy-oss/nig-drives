@@ -48,6 +48,10 @@ interface ParsedTile {
   controls?: OsmControl[];
   /** v1.7: motorway exits (absent in pre-1.7 cache entries). */
   exits?: OsmExit[];
+  /** v1.9: OSM tree nodes (natural=tree; absent in pre-1.9 cache entries). */
+  trees?: OsmNode[];
+  /** v1.9: OSM street lamp nodes (highway=street_lamp; absent in pre-1.9 cache entries). */
+  lamps?: OsmNode[];
   areas: OsmArea[];
   /** Water multipolygons touching the tile, small enough to fetch in full. */
   relationIds: number[];
@@ -97,9 +101,9 @@ const MAX_CONCURRENT = 2;
 /** Soft cap on memory cache entries. */
 const MAX_CACHE = 96;
 /** IndexedDB key prefix (v1.3.6 entries carry a `partial` flag). */
-const CACHE_PREFIX = 'v170:';
-/** v1.7 playtest: older cache generations still on disk; served as stale copies and refreshed in the background. */
-const OLD_CACHE_PREFIXES = ['v160:', 'v150:'];
+const CACHE_PREFIX = 'v190:';
+/** Older cache generations still on disk; served as stale copies and refreshed in the background. */
+const OLD_CACHE_PREFIXES = ['v170:', 'v160:', 'v150:'];
 
 /**
  * Identification. Mirrors reject anonymous clients (overpass-api.de → 406,
@@ -131,6 +135,8 @@ function buildQuery(south: number, west: number, north: number, east: number): s
   way["natural"~"^(wood|scrub)$"](${s},${w},${n},${e});
   node["highway"~"^(stop|traffic_signals|give_way)$"](${s},${w},${n},${e});
   node["highway"="motorway_junction"](${s},${w},${n},${e});
+  node["natural"="tree"](${s},${w},${n},${e});
+  node["highway"="street_lamp"](${s},${w},${n},${e});
 );
 out geom;
 relation["natural"="water"](${s},${w},${n},${e});
@@ -793,6 +799,8 @@ function parseTile(data: OverpassJson): ParsedTile {
   const relationIds: number[] = [];
   const controls: OsmControl[] = [];
   const exits: OsmExit[] = [];
+  const trees: OsmNode[] = [];
+  const lamps: OsmNode[] = [];
   for (const el of data.elements ?? []) {
     const tags = el.tags ?? {};
     if (el.type === 'relation') {
@@ -803,6 +811,14 @@ function parseTile(data: OverpassJson): ParsedTile {
       continue;
     }
     if (el.type === 'node') {
+      if (tags.natural === 'tree') {
+        if (Number.isFinite(el.lat) && Number.isFinite(el.lon)) trees.push({ lat: el.lat as number, lon: el.lon as number });
+        continue;
+      }
+      if (tags.highway === 'street_lamp') {
+        if (Number.isFinite(el.lat) && Number.isFinite(el.lon)) lamps.push({ lat: el.lat as number, lon: el.lon as number });
+        continue;
+      }
       if (tags.highway === 'motorway_junction') {
         if (Number.isFinite(el.lat) && Number.isFinite(el.lon)) exits.push({ id: el.id, lat: el.lat as number, lon: el.lon as number, ref: tags.ref ?? '', name: tags.name ?? tags['exit:to'] ?? '' });
         continue;
@@ -824,7 +840,7 @@ function parseTile(data: OverpassJson): ParsedTile {
     buildings.sort((a, b) => footprintScore(b) - footprintScore(a));
     buildings.length = 520;
   }
-  return { ways, buildings, barriers, areas, relationIds, controls, exits };
+  return { ways, buildings, barriers, areas, relationIds, controls, exits, trees, lamps };
 }
 
 export interface ShoreWays {

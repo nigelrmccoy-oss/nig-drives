@@ -119,6 +119,7 @@ interface BuildingStyle {
   bay: number;
   windows: boolean;
   pitched: boolean;
+  roofShape: 'flat' | 'gabled' | 'hipped' | 'skillion' | 'pyramidal' | 'dome';
 }
 
 const HOUSE = new Set(['house', 'detached', 'semidetached_house', 'terrace', 'bungalow', 'cabin', 'farm', 'static_caravan']);
@@ -198,17 +199,27 @@ function styleFor(tags: Record<string, string>, id: number, height: number, foot
     // photo brick already has colour: only lean towards the tagged one
     tint.lerp(new THREE.Color(1, 1, 1), 0.55);
   }
-  const shape = (tags['roof:shape'] ?? '').toLowerCase();
+  const shape = (tags['roof:shape'] ?? '').toLowerCase().trim();
+  const explicitShape: BuildingStyle['roofShape'] | null =
+    shape === 'gabled' ? 'gabled'
+    : shape === 'hipped' ? 'hipped'
+    : shape === 'skillion' || shape === 'lean_to' || shape === 'lean-to' ? 'skillion'
+    : shape === 'pyramidal' ? 'pyramidal'
+    : shape === 'dome' ? 'dome'
+    : shape === 'flat' ? 'flat'
+    : null;
   const pitched =
-    (isHouse || (type === 'yes' && height < 10 && footprintArea < 220)) &&
-    footprintArea < 320 &&
-    shape !== 'flat' &&
-    (Number.isNaN(levels) || levels <= 3);
+    explicitShape !== null
+      ? explicitShape !== 'flat'
+      : (isHouse || (type === 'yes' && height < 10 && footprintArea < 220)) &&
+        footprintArea < 320 &&
+        (Number.isNaN(levels) || levels <= 3);
+  const roofShape: BuildingStyle['roofShape'] = explicitShape ?? (pitched ? 'gabled' : 'flat');
   const roofTint = parseColour(
     tags['roof:colour'] ?? tags['roof:color'],
     pitched ? pick(PITCHED_ROOF_TINTS, r3) : pick(FLAT_ROOF_TINTS, r3),
   );
-  return { layer, tint, roofTint, floorH, bay, windows, pitched };
+  return { layer, tint, roofTint, floorH, bay, windows, pitched, roofShape };
 }
 
 /** One merged mesh for all buildings in a tile (single shared material). */
@@ -444,10 +455,259 @@ export class BuildingBuilder {
       this.footprints.push({ pts: ring.slice(), minX: x0, minZ: z0, maxX: x1, maxZ: z1, always: strict });
     }
 
-    if (!(st.pitched && this.addGable(acc, ring, area, cx, cz, yt, minY, st, wallB))) {
+    if (!(st.roofShape !== 'flat' && this.addShapedRoof(acc, ring, area, cx, cz, yt, minY, st, wallB, seed))) {
       acc.flatRoof(ring, yt, st.roofTint, [LAYER_INDEX.roof_flat, st.floorH, seed, 1]);
     }
     acc.count++;
+    return true;
+  }
+
+  /** Step 286: dispatch ESTIMATE roof geometry for gabled, hipped, skillion, pyramidal, and dome shapes. */
+  private addShapedRoof(
+    acc: BuildingAccumulator,
+    ring: Pt[],
+    area: number,
+    cx: number,
+    cz: number,
+    yt: number,
+    minY: number,
+    st: BuildingStyle,
+    wallB: number[],
+    seed: number,
+  ): boolean {
+    switch (st.roofShape) {
+      case 'gabled':
+        return this.addGable(acc, ring, area, cx, cz, yt, minY, st, wallB);
+      case 'hipped':
+        return this.addHipped(acc, ring, area, cx, cz, yt, st);
+      case 'skillion':
+        return this.addSkillion(acc, ring, area, cx, cz, yt, minY, st, wallB);
+      case 'pyramidal':
+        return this.addPyramidal(acc, ring, cx, cz, yt, st);
+      case 'dome':
+        return this.addDome(acc, ring, cx, cz, yt, st, seed);
+      default:
+        return false;
+    }
+  }
+
+  /** Compute oriented bounding box along longest edge for rectangular-ish roof shapes. */
+  private orientedBox(ring: Pt[], area: number, cx: number, cz: number): {
+    ax: number; az: number; bx: number; bz: number;
+    a0: number; a1: number; b0: number; b1: number;
+  } | null {
+    let best = 0;
+    let ax = 1;
+    let az = 0;
+    for (let k = 0; k < ring.length; k++) {
+      const p = ring[k];
+      const q = ring[(k + 1) % ring.length];
+      const len = Math.hypot(q.x - p.x, q.z - p.z);
+      if (len > best) {
+        best = len;
+        ax = (q.x - p.x) / len;
+        az = (q.z - p.z) / len;
+      }
+    }
+    const bx = -az;
+    const bz = ax;
+    let a0 = Infinity, a1 = -Infinity, b0 = Infinity, b1 = -Infinity;
+    for (const p of ring) {
+      const a = (p.x - cx) * ax + (p.z - cz) * az;
+      const b = (p.x - cx) * bx + (p.z - cz) * bz;
+      if (a < a0) a0 = a;
+      if (a > a1) a1 = a;
+      if (b < b0) b0 = b;
+      if (b > b1) b1 = b;
+    }
+    const boxArea = (a1 - a0) * (b1 - b0);
+    if (boxArea <= 0 || area / boxArea < 0.72) return null;
+    if (b1 - b0 > a1 - a0) return null;
+    return { ax, az, bx, bz, a0, a1, b0, b1 };
+  }
+
+  /** ESTIMATE hipped roof: inset ridge along long axis with 2 trapezoidal sides + 2 hip ends. */
+  private addHipped(
+    acc: BuildingAccumulator,
+    ring: Pt[],
+    area: number,
+    cx: number,
+    cz: number,
+    yt: number,
+    st: BuildingStyle,
+  ): boolean {
+    const ob = this.orientedBox(ring, area, cx, cz);
+    if (!ob) return false;
+    const { ax, az, bx, bz, a0, a1, b0, b1 } = ob;
+    const o = 0.3;
+    const half = (b1 - b0) / 2;
+    const bm = (b0 + b1) / 2;
+    const rise = Math.min(4.5, Math.max(1.2, half * 0.58));
+    const inset = Math.min(half * 0.9, (a1 - a0) * 0.38);
+    const ra0 = a0 + inset;
+    const ra1 = a1 - inset;
+    const yE = yt - o * (rise / Math.max(0.5, half));
+    const slope = Math.hypot(half + o, rise);
+    const P = (a: number, b: number, y: number) => new THREE.Vector3(cx + ax * a + bx * b, y, cz + az * a + bz * b);
+    const roofB = [LAYER_INDEX.roof_pitched, st.floorH, 0, 2];
+    const up = new THREE.Vector3(0, 1, 0);
+    // Two long sides
+    acc.poly(
+      [P(a0 - o, b0 - o, yE), P(a1 + o, b0 - o, yE), P(ra1, bm, yt + rise), P(ra0, bm, yt + rise)],
+      [[a0 - o, 0], [a1 + o, 0], [ra1, slope], [ra0, slope]],
+      st.roofTint, roofB, 0, up,
+    );
+    acc.poly(
+      [P(a1 + o, b1 + o, yE), P(a0 - o, b1 + o, yE), P(ra0, bm, yt + rise), P(ra1, bm, yt + rise)],
+      [[a1 + o, 0], [a0 - o, 0], [ra0, slope], [ra1, slope]],
+      st.roofTint, roofB, 0, up,
+    );
+    // Two triangular hip ends
+    acc.poly(
+      [P(a0 - o, b1 + o, yE), P(a0 - o, b0 - o, yE), P(ra0, bm, yt + rise)],
+      [[b1 + o, 0], [b0 - o, 0], [bm, slope]],
+      st.roofTint, roofB, 0, up,
+    );
+    acc.poly(
+      [P(a1 + o, b0 - o, yE), P(a1 + o, b1 + o, yE), P(ra1, bm, yt + rise)],
+      [[b0 - o, 0], [b1 + o, 0], [bm, slope]],
+      st.roofTint, roofB, 0, up,
+    );
+    return true;
+  }
+
+  /** ESTIMATE skillion / lean-to roof: single pitched plane + side triangles + high back wall. */
+  private addSkillion(
+    acc: BuildingAccumulator,
+    ring: Pt[],
+    area: number,
+    cx: number,
+    cz: number,
+    yt: number,
+    minY: number,
+    st: BuildingStyle,
+    wallB: number[],
+  ): boolean {
+    const ob = this.orientedBox(ring, area, cx, cz);
+    if (!ob) return false;
+    const { ax, az, bx, bz, a0, a1, b0, b1 } = ob;
+    const o = 0.25;
+    const span = b1 - b0;
+    const rise = Math.min(3.6, Math.max(0.8, span * 0.26));
+    const slope = Math.hypot(span + o * 2, rise);
+    const P = (a: number, b: number, y: number) => new THREE.Vector3(cx + ax * a + bx * b, y, cz + az * a + bz * b);
+    const roofB = [LAYER_INDEX.roof_pitched, st.floorH, 0, 2];
+    const up = new THREE.Vector3(0, 1, 0);
+    // Single sloped roof plane
+    acc.poly(
+      [P(a0 - o, b0 - o, yt), P(a1 + o, b0 - o, yt), P(a1 + o, b1 + o, yt + rise), P(a0 - o, b1 + o, yt + rise)],
+      [[a0 - o, 0], [a1 + o, 0], [a1 + o, slope], [a0 - o, slope]],
+      st.roofTint, roofB, 0, up,
+    );
+    // Side triangular walls + high back wall
+    const gB = [wallB[0], wallB[1], wallB[2], 3];
+    for (const [a, sgn] of [[a0, -1], [a1, 1]] as const) {
+      const out = new THREE.Vector3(ax * sgn, 0, az * sgn);
+      acc.poly(
+        [P(a, b0, yt), P(a, b1, yt), P(a, b1, yt + rise)],
+        [[b0, yt - minY], [b1, yt - minY], [b1, yt + rise - minY]],
+        st.tint, gB, 0, out,
+      );
+    }
+    acc.poly(
+      [P(a0, b1, yt), P(a1, b1, yt), P(a1, b1, yt + rise), P(a0, b1, yt + rise)],
+      [[a0, yt - minY], [a1, yt - minY], [a1, yt + rise - minY], [a0, yt + rise - minY]],
+      st.tint, gB, 0, new THREE.Vector3(bx, 0, bz),
+    );
+    return true;
+  }
+
+  /** ESTIMATE pyramidal roof: triangular faces from each footprint edge to a central apex. */
+  private addPyramidal(
+    acc: BuildingAccumulator,
+    ring: Pt[],
+    cx: number,
+    cz: number,
+    yt: number,
+    st: BuildingStyle,
+  ): boolean {
+    if (ring.length < 3) return false;
+    let avgR = 0;
+    for (const p of ring) avgR += Math.hypot(p.x - cx, p.z - cz);
+    avgR /= ring.length;
+    if (avgR < 1) return false;
+    const rise = Math.min(6.0, Math.max(1.4, avgR * 0.65));
+    const apex = new THREE.Vector3(cx, yt + rise, cz);
+    const roofB = [LAYER_INDEX.roof_pitched, st.floorH, 0, 2];
+    const up = new THREE.Vector3(0, 1, 0);
+    for (let k = 0; k < ring.length; k++) {
+      const p = ring[k];
+      const q = ring[(k + 1) % ring.length];
+      const edgeLen = Math.hypot(q.x - p.x, q.z - p.z);
+      acc.poly(
+        [new THREE.Vector3(p.x, yt, p.z), new THREE.Vector3(q.x, yt, q.z), apex],
+        [[0, 0], [edgeLen, 0], [edgeLen * 0.5, Math.hypot(avgR, rise)]],
+        st.roofTint, roofB, 0, up,
+      );
+    }
+    return true;
+  }
+
+  /** ESTIMATE dome roof: low-poly hemisphere inscribed over the footprint atop a flat roof base. */
+  private addDome(
+    acc: BuildingAccumulator,
+    ring: Pt[],
+    cx: number,
+    cz: number,
+    yt: number,
+    st: BuildingStyle,
+    seed: number,
+  ): boolean {
+    let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
+    for (const p of ring) {
+      if (p.x < minX) minX = p.x;
+      if (p.x > maxX) maxX = p.x;
+      if (p.z < minZ) minZ = p.z;
+      if (p.z > maxZ) maxZ = p.z;
+    }
+    const radius = Math.min(maxX - minX, maxZ - minZ) * 0.46;
+    if (radius < 1.5) return false;
+    // Flat deck underneath so square corners around the circular dome are closed
+    acc.flatRoof(ring, yt, st.roofTint, [LAYER_INDEX.roof_flat, st.floorH, seed, 1]);
+    const segs = 10;
+    const stacks = 3;
+    const domeH = Math.min(radius * 0.85, 8.0);
+    const roofB = [LAYER_INDEX.roof_pitched, st.floorH, 0, 2];
+    const up = new THREE.Vector3(0, 1, 0);
+    for (let s = 0; s < stacks; s++) {
+      const phi0 = (s / stacks) * (Math.PI / 2);
+      const phi1 = ((s + 1) / stacks) * (Math.PI / 2);
+      const r0 = Math.cos(phi0) * radius;
+      const r1 = Math.cos(phi1) * radius;
+      const y0 = yt + Math.sin(phi0) * domeH;
+      const y1 = yt + Math.sin(phi1) * domeH;
+      for (let i = 0; i < segs; i++) {
+        const t0 = (i / segs) * Math.PI * 2;
+        const t1 = ((i + 1) / segs) * Math.PI * 2;
+        const p00 = new THREE.Vector3(cx + Math.cos(t0) * r0, y0, cz + Math.sin(t0) * r0);
+        const p10 = new THREE.Vector3(cx + Math.cos(t1) * r0, y0, cz + Math.sin(t1) * r0);
+        const p11 = new THREE.Vector3(cx + Math.cos(t1) * r1, y1, cz + Math.sin(t1) * r1);
+        const p01 = new THREE.Vector3(cx + Math.cos(t0) * r1, y1, cz + Math.sin(t0) * r1);
+        if (s === stacks - 1) {
+          acc.poly(
+            [p00, p10, new THREE.Vector3(cx, yt + domeH, cz)],
+            [[0, 0], [1, 0], [0.5, 1]],
+            st.roofTint, roofB, 0, up,
+          );
+        } else {
+          acc.poly(
+            [p00, p10, p11, p01],
+            [[0, 0], [1, 0], [1, 1], [0, 1]],
+            st.roofTint, roofB, 0, up,
+          );
+        }
+      }
+    }
     return true;
   }
 

@@ -86,16 +86,24 @@ export class ElevationSampler {
   private disposed = false;
   /** v1.5.0a: baked high-res layer (only on the near sampler). */
   private hr: ElevationSampler | null = null;
+  /**
+   * Step 289: optional mid-resolution NRCan CDEM layer (Open Government Licence – Canada,
+   * https://open.canada.ca / maps.canada.ca) consulted when HRDEM has no tile/pixel,
+   * still falling back to Terrarium. Cached under the same 'dem:' 16 GB LRU keys.
+   * Left unset when no public z/x/y or WCS CDEM endpoint is configured/reachable.
+   */
+  private cdem: ElevationSampler | null = null;
   /** v1.5.0a: set on a baked layer itself: its URL template (R=G=B=0 pixels are no-data). */
   private readonly bakedUrl: string | null;
   private coverage: DemCoverage | null = null;
   private coverageKnown = true;
   private coverageReady: Promise<void> = Promise.resolve();
-  /** Samples answered from the baked layer / from Terrarium (QA: demInfo()). */
+  /** Samples answered from HRDEM / CDEM / Terrarium (QA: demInfo()). */
   private hrHits = 0;
+  private cdemHits = 0;
   private baseHits = 0;
 
-  constructor(zoom = 12, maxTiles = 64, hires?: HiResOptions, bakedUrl?: string) {
+  constructor(zoom = 12, maxTiles = 64, hires?: HiResOptions, bakedUrl?: string, cdem?: HiResOptions) {
     this.zoom = zoom;
     this.maxTiles = maxTiles;
     this.bakedUrl = bakedUrl ?? null;
@@ -112,6 +120,20 @@ export class ElevationSampler {
         for (const fn of this.listeners) fn(z, x, y);
       });
       this.hr = layer;
+    }
+    if (cdem) {
+      const mid = new ElevationSampler(
+        cdem.zoom,
+        cdem.maxTiles,
+        undefined,
+        cdem.urlTemplate ?? baseUrl() + 'cdem/{z}/{x}/{y}.png',
+      );
+      mid.coverageKnown = false;
+      mid.coverageReady = mid.loadCoverage(cdem.indexUrl ?? baseUrl() + 'cdem/index.json');
+      mid.onTileLoaded((z, x, y) => {
+        for (const fn of this.listeners) fn(z, x, y);
+      });
+      this.cdem = mid;
     }
   }
 
@@ -152,13 +174,15 @@ export class ElevationSampler {
   }
 
   /** Which source answered how many samples (QA). */
-  demInfo(): { hiRes: boolean; zoomHiRes: number | null; hrSamples: number; baseSamples: number; hrTiles: number; baseTiles: number } {
+  demInfo(): { hiRes: boolean; zoomHiRes: number | null; hrSamples: number; cdemSamples: number; baseSamples: number; hrTiles: number; cdemTiles: number; baseTiles: number } {
     return {
       hiRes: this.hasHiRes(),
       zoomHiRes: this.hr ? this.hr.zoom : null,
       hrSamples: this.hrHits,
+      cdemSamples: this.cdemHits,
       baseSamples: this.baseHits,
       hrTiles: this.hr?.loadedTileCount() ?? 0,
+      cdemTiles: this.cdem?.loadedTileCount() ?? 0,
       baseTiles: this.loadedTileCount(),
     };
   }
@@ -200,6 +224,16 @@ export class ElevationSampler {
         this.hrHits++;
         return hi;
       }
+    }
+    if (this.cdem) {
+      const mid = this.cdem.sampleAbsolute(lat, lon);
+      if (mid === null) return null;
+      if (!Number.isNaN(mid)) {
+        this.cdemHits++;
+        return mid;
+      }
+    }
+    if (this.hr || this.cdem) {
       this.baseHits++;
     }
     const { x, y } = lonLatToTileFrac(lon, lat, this.zoom);
@@ -268,6 +302,7 @@ export class ElevationSampler {
   /** True when every DEM tile covering the bbox is loaded. */
   isAreaLoaded(south: number, west: number, north: number, east: number): boolean {
     if (this.hr && !this.hr.isAreaLoaded(south, west, north, east)) return false;
+    if (this.cdem && !this.cdem.isAreaLoaded(south, west, north, east)) return false;
     const r = this.tileRange(south, west, north, east, 0);
     for (let ty = r.minTy; ty <= r.maxTy; ty++) {
       for (let tx = r.minTx; tx <= r.maxTx; tx++) {
@@ -296,6 +331,7 @@ export class ElevationSampler {
     const r = this.tileRange(south, west, north, east, 0);
     const jobs: Promise<void>[] = [];
     if (this.hr) jobs.push(this.hr.preloadArea(south, west, north, east, budgetMs).then(() => undefined));
+    if (this.cdem) jobs.push(this.cdem.preloadArea(south, west, north, east, budgetMs).then(() => undefined));
     if (this.bakedUrl !== null) {
       await this.coverageReady;
       if (this.disposed) return true;
@@ -451,6 +487,8 @@ export class ElevationSampler {
     this.disposed = true;
     this.hr?.dispose();
     this.hr = null;
+    this.cdem?.dispose();
+    this.cdem = null;
     this.tiles.clear();
     this.listeners.clear();
     this.originElev = null;
