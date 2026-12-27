@@ -40,6 +40,8 @@ const OVERPASS_MIRRORS = [
 ] as const;
 
 let lastNominatimRequest = 0;
+const MIRROR_COOLDOWN_MS = 5 * 60_000;
+const mirrorCoolUntil = new Map<string, number>();
 
 function cacheKey(query: string): string {
   // Simple stable hash: length + first 16 chars + last 16 chars.
@@ -115,10 +117,13 @@ async function fetchOverpass(query: string, near?: { lat: number; lon: number })
     // Fall through to mirrors.
   }
 
-  // Try mirrors.
+  // Try mirrors. v1.9.1: a mirror that answers 429/5xx (or fails) cools down for
+  // 5 minutes so repeated searches skip it and fall through quietly to Nominatim.
   for (const url of OVERPASS_MIRRORS) {
+    if ((mirrorCoolUntil.get(url) ?? 0) > Date.now()) continue;
     try {
       const res = await fetch(url, { method: 'POST', body, headers: { 'Content-Type': 'application/x-www-form-urlencoded' } });
+      if (!res.ok && (res.status === 429 || res.status >= 500)) mirrorCoolUntil.set(url, Date.now() + MIRROR_COOLDOWN_MS);
       if (res.ok) {
         const json: { elements: OverpassHit[] } = await res.json();
         return json.elements
@@ -132,6 +137,7 @@ async function fetchOverpass(query: string, near?: { lat: number; lon: number })
           .filter((h) => h.label);
       }
     } catch {
+      mirrorCoolUntil.set(url, Date.now() + MIRROR_COOLDOWN_MS);
       continue;
     }
   }

@@ -149,7 +149,7 @@ export class HUD {
       <div class="pause-banner" id="hud-paused" hidden>PAUSED</div>
       <div class="turn-sign" id="hud-turn" hidden style="position:fixed;top:18%;left:50%;transform:translateX(-50%);padding:10px 22px;background:#1d5e2e;color:#fff;border:3px solid #fff;border-radius:6px;font:bold 26px system-ui,sans-serif"></div>
       <div class="fps-counter" id="hud-fps">— FPS</div>
-      <div class="osm-badge">© OpenStreetMap · Overpass · NRCan HRDEM (OGL-Canada) · Terrarium DEM (AWS) · textures CC0 Poly Haven · ambientCG<span id="hud-sat-attr"></span> · v1.9.0</div>
+      <div class="osm-badge">© OpenStreetMap · Overpass · NRCan HRDEM (OGL-Canada) · Terrarium DEM (AWS) · textures CC0 Poly Haven · ambientCG<span id="hud-sat-attr"></span> · v1.9.1</div>
     `;
     parent.appendChild(this.root);
     this.speedEl = this.root.querySelector('#hud-speed')!;

@@ -250,7 +250,8 @@ interface CacheBox<T> {
 }
 
 /** HTTP statuses counted as retryable (the mirror cools down, the next one is asked). */
-const RETRY_STATUS = new Set([429, 502, 503, 504]);
+// v1.9.1: 500 included — public mirrors intermittently answer 500; cool the mirror and fail over quietly.
+const RETRY_STATUS = new Set([429, 500, 502, 503, 504]);
 
 class OverpassHttpError extends Error {
   readonly status: number;

@@ -12,6 +12,8 @@ import { FACADE_LAYERS } from './BuildingMaterial';
  */
 export const TERRAIN_LAYERS = ['grass', 'dirt', 'rock', 'snow'] as const;
 export type RoadSetName = 'asphalt' | 'concrete' | 'paving' | 'gravel' | 'dirt' | 'sidewalk';
+/** True only if public/textures/sidewalk/*.ktx2 files are actually shipped. */
+const SIDEWALK_KTX2_SHIPPED = false;
 const ROAD_SETS: RoadSetName[] = ['asphalt', 'concrete', 'paving', 'gravel', 'dirt'];
 
 export interface RoadTextureSet {
@@ -132,8 +134,13 @@ export class TextureLibrary {
     // Step 300: load optional sidewalk PBR set (prefer KTX2 when present; keep concrete fallback if missing).
     if (!this.roads.has('sidewalk') && !this.disposed) {
       try {
+        // v1.9.1: only WebP ships in public/textures/sidewalk, so skip the optional
+        // .ktx2 HEAD probes (3x 404 in the console) and decode the WebP directly.
+        const sidewalkKtx2 = SIDEWALK_KTX2_SHIPPED;
         const [albedo, normal, arm] = await Promise.all(
-          kinds.map((k) => this.loadRoadTexture(root + 'sidewalk/' + k, k === 'albedo')),
+          kinds.map((k) => sidewalkKtx2
+            ? this.loadRoadTexture(root + 'sidewalk/' + k, k === 'albedo')
+            : this.loadWebpTexture(root + 'sidewalk/' + k, k === 'albedo')),
         );
         if (!this.disposed) {
           this.roads.set('sidewalk', { albedo, normal, arm });
@@ -180,6 +187,11 @@ export class TextureLibrary {
     if (old) for (const t of Object.values(old)) t.dispose();
     for (const cb of this.listeners) cb();
     return true;
+  }
+
+  private async loadWebpTexture(stemUrl: string, srgb: boolean): Promise<THREE.Texture> {
+    const bmp = await fetchBitmap(stemUrl + '.webp');
+    return this.make2D(bmp, srgb);
   }
 
   /** Prefer .ktx2 next to .webp when present; otherwise decode .webp as today. */
