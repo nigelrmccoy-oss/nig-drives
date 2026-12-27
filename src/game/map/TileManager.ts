@@ -4,8 +4,7 @@ import { RoadBuilder, type RoadCenterline } from './RoadBuilder';
 import { BuildingBuilder, type Footprint } from './BuildingBuilder';
 import { buildBarriers } from './BarrierBuilder';
 import { ShoreMask, SHORE_HALF_M, type ShoreClass, type ShoreLines } from './ShoreMask';
-import { loadBundledShore, bundledCovers, bundledShoreLines, bundledInlandNear, type BundledShore } from './BundledShore';
-import type { OsmNode } from './OverpassClient';
+import { loadBundledShore, bundledInlandNear, type BundledShore } from './BundledShore';
 import { WaterMap, assembleRings, type AreaClass, type AreaSample } from './WaterMap';
 import { isWaterTags, type OsmArea } from './OverpassClient';
 import { StreetLabels } from './StreetLabels';
@@ -31,6 +30,26 @@ import { createTerrainMaterial, type TerrainMaterialHandle } from '../visuals/Te
 import { SatelliteImagery } from './SatelliteImagery';
 import type { TextureLibrary } from '../visuals/TextureLibrary';
 import { QUALITY, type QualitySettings } from '../visuals/Quality';
+import { refreshShore as shoreRefresh } from './tileShore';
+import {
+  LAKE_FLAT_M,
+  LAKE_NOISE_M,
+  clampSea as waterClampSea,
+  isWaterLocal as waterIsWaterLocal,
+  shoreAdjust as waterShoreAdjust,
+  waterInfo as waterGetInfo,
+} from './tileWater';
+import {
+  applyTileFallback as fbApplyTileFallback,
+  hasAnyRoads as fbHasAnyRoads,
+  buildFallbackGrid as fbBuildFallbackGrid,
+} from './tileFallback';
+import {
+  checkGroundDrift as groundCheckDrift,
+  driftBox as groundDriftBox,
+  collectFootprints as groundCollectFootprints,
+  pushOutOfBuildings as groundPushOutOfBuildings,
+} from './tileGround';
 
 /** v1.5.0b: tile-local (u, v) probe points for hill-crest culling (centre + quadrant centres). */
 const CULL_PROBES: Array<[number, number]> = [[0.5, 0.5], [0.25, 0.25], [0.75, 0.25], [0.25, 0.75], [0.75, 0.75]];
@@ -63,8 +82,6 @@ const COARSE_DEM_ZOOM = 11;
 const MAX_PENDING_TILES = 40;
 /** Max tiles kept loaded (Chebyshev neighborhood soft cap). */
 const MAX_LOADED_TILES = 49;
-/** v1.3.4: OSM-dry shore cells the DEM had sunk are lifted to at least this far above the lake. */
-const SHORE_LAND_M = 0.3;
 /**
  * Terrain (ring vertices and groundHeight) is kept at least 15 cm off the
  * lake / sea plane (z-fighting); in-band heights are pushed to 17 cm so float
@@ -73,10 +90,6 @@ const SHORE_LAND_M = 0.3;
 const WATER_PLANE_PUSH_M = 0.17;
 /** Re-centre the shore mask when the player is this far from its centre. */
 const SHORE_RECENTRE_M = 350;
-/** OSM shore lines are fetched for the mask window plus this margin. */
-const SHORE_FETCH_PAD_M = 1200;
-/** Car wheel contact sits this far under the lake / sea surface when it drives in. */
-const WATER_WADE_M = 0.55;
 
 export type TileStatusListener = (info: {
   loading: number;
@@ -93,7 +106,7 @@ export interface SurfaceSample {
   kind: string;
 }
 
-interface TileEntry {
+export interface TileEntry {
   key: string;
   tx: number;
   ty: number;
@@ -141,7 +154,7 @@ export interface WaterInfo {
   surface: number;
 }
 
-const MAX_REHEIGHTS = 3;
+export const MAX_REHEIGHTS = 3;
 
 /** Lat/lon extent of the source geometry (OSM ways run past the tile bbox). */
 function dataBounds(
@@ -186,40 +199,40 @@ export class TileManager {
   readonly sat = new SatelliteImagery();
   private water = new WaterPlane();
   /** Relative height of the sea / Great Lake surface (water plane). */
-  private seaRel = -1e6;
+  seaRel = -1e6;
   /** v1.3.3: true when seaRel is a Great Lake level (flat DEM lake surface). */
-  private lakeMode = false;
-  private waterMap = new WaterMap();
-  private areaTmp: AreaSample = { water: 0, level: Number.NaN, park: 0, forest: 0, farm: 0 };
+  lakeMode = false;
+  waterMap = new WaterMap();
+  areaTmp: AreaSample = { water: 0, level: Number.NaN, park: 0, forest: 0, farm: 0 };
   private ringWaterVersion: string[] = ['', '', ''];
   /** v1.3.4 near-camera Great-Lake shoreline (DEM + OSM shore lines). */
-  private shore = new ShoreMask();
-  private shoreLines: { minX: number; minZ: number; maxX: number; maxZ: number; lines: ShoreLines } | null = null;
-  private shoreFetching = false;
+  shore = new ShoreMask();
+  shoreLines: { minX: number; minZ: number; maxX: number; maxZ: number; lines: ShoreLines } | null = null;
+  shoreFetching = false;
   /** v1.3.5: bundled western Lake Ontario outline (null outside / not loaded). */
-  private bundled: BundledShore | null = null;
-  private bundledLines: ShoreLines | null = null;
+  bundled: BundledShore | null = null;
+  bundledLines: ShoreLines | null = null;
   /** Where the published shore mask came from. */
-  private shoreSource: 'none' | 'bundled' | 'overpass' | 'dem' = 'none';
-  private shoreFetchRetryAt = 0;
-  private shoreStale = false;
+  shoreSource: 'none' | 'bundled' | 'overpass' | 'dem' = 'none';
+  shoreFetchRetryAt = 0;
+  shoreStale = false;
   /** Shore mask classed (partly) from the z12 stand-in: rebuild once fine DEM lands. */
-  private shoreProvisional = false;
-  private shoreClassProv = false;
+  shoreProvisional = false;
+  shoreClassProv = false;
   private waterTime = 0;
   /** Count of heights served from a non-fine source since last reset. */
-  private provisionalSamples = 0;
-  private demDirty = false;
+  provisionalSamples = 0;
+  demDirty = false;
   private reheightAcc = 0;
   private reheightBusy = false;
-  private scene: THREE.Scene;
-  private client = new OverpassClient();
-  private builder: RoadBuilder;
+  scene: THREE.Scene;
+  client = new OverpassClient();
+  builder: RoadBuilder;
   private textures: TextureLibrary | null;
   private quality: QualitySettings;
   private unsubTextures: (() => void) | null = null;
-  private buildings: BuildingBuilder;
-  private tiles = new Map<string, TileEntry>();
+  buildings: BuildingBuilder;
+  tiles = new Map<string, TileEntry>();
   private queue: Array<{ tx: number; ty: number }> = [];
   private processing = false;
   private ground: THREE.Mesh;
@@ -235,15 +248,15 @@ export class TileManager {
   private upgradedTiles = 0;
   private seenWayIds = new Set<number>();
   private seenBuildingIds = new Set<number>();
-  private fallbackBuilt = false;
+  fallbackBuilt = false;
   private warnedRoadFallback = false;
-  private centerlines: RoadCenterline[] = [];
-  private usedOfflineFallback = false;
+  centerlines: RoadCenterline[] = [];
+  usedOfflineFallback = false;
   /** When true, skip Overpass and always use offline road grids (QA: ?fallback=1). */
-  private forceOffline = false;
+  forceOffline = false;
   private weather: WeatherPreset = 'clear';
-  private disposed = false;
-  private fetchGen = 0;
+  disposed = false;
+  fetchGen = 0;
   readonly streetLabels = new StreetLabels();
   readonly controls = new TrafficControls();
   readonly exits = new ExitSigns();
@@ -332,70 +345,25 @@ export class TileManager {
     return 0;
   }
 
-  /** Bathymetry → just under the sea-level water plane (SF Bay is water, not a bowl). */
   private clampSea(
     y: number,
     lat: number,
     lon: number,
     src: { sampleRelative(lat: number, lon: number): number | null },
   ): number {
-    if (!this.lakeMode) return y < this.seaRel - 1.5 ? this.seaRel - 1.5 : y;
-    // Great Lakes are flat in Terrarium at their surface level: sink that
-    // surface just under the lake-level water plane so it reads as water.
-    const d = y - this.seaRel;
-    if (d < LAKE_FLAT_M) return this.seaRel - 1.5;
-    if (d > LAKE_NOISE_M) return y;
-    // DEM noise in the lake (0.4–1.3 m bumps) used to poke through as green
-    // patches: a near-level sample that is mostly surrounded by lake is lake.
-    const mLat = 1 / 111_320;
-    const mLon = mLat / Math.max(0.2, Math.cos((lat * Math.PI) / 180));
-    let wet = 0;
-    let n = 0;
-    for (const r of LAKE_PROBE_R) {
-      for (let k = 0; k < 8; k++) {
-        const a = (k / 8) * Math.PI * 2 + r * 0.01;
-        const v = src.sampleRelative(lat + Math.sin(a) * r * mLat, lon + Math.cos(a) * r * mLon);
-        if (v === null) continue;
-        n++;
-        if (v - this.seaRel < LAKE_FLAT_M) wet++;
-      }
-    }
-    return n > 0 && wet / n >= 0.6 ? this.seaRel - 1.5 : y;
+    return waterClampSea(this, y, lat, lon, src);
   }
 
-  /** Is this point under the sea / Great-Lake plane or inside an OSM water polygon? */
   private isWaterLocal(x: number, z: number): boolean {
-    // v1.3.6 P2-4: roads and their bridges / ramps are dry, whatever the mask says
-    if (this.onGroundRoad(x, z)) return false;
-    if (this.waterMap.size && this.waterMap.sample(x, z, this.areaTmp).water > 0.5) return true;
-    if (this.seaRel < -1e5) return false;
-    const before = this.provisionalSamples;
-    const y = this.shoreAdjust(x, z, this.demHeightLocal(x, z));
-    this.provisionalSamples = before;
-    return y <= this.seaRel - 1;
+    return waterIsWaterLocal(this, x, z);
   }
 
-  /**
-   * v1.3.4: inside the near-camera shore mask the lake / land split follows
-   * OSM (and the 2.5 m raster), not the 7 m DEM: water cells are sunk under
-   * the plane, dry cells the DEM had sunk are lifted just above it.
-   */
   private shoreAdjust(x: number, z: number, dem: number): number {
-    // v1.3.5: a DEM-only mask (no OSM / bundled outline) is no better than
-    // the raw DEM and was 2–3× further off in QA — keep the 1.3.3 shore then.
-    if (!this.lakeMode || !this.shore.ready || !this.shore.osm) return dem;
-    const w = this.shore.sample(x, z);
-    if (Number.isNaN(w)) return dem;
-    const sunk = this.seaRel - 1.5;
-    const landY = dem < this.seaRel + SHORE_LAND_M ? this.seaRel + SHORE_LAND_M : dem;
-    if (w <= 0.3) return landY;
-    if (w >= 0.7) return sunk;
-    const t = (w - 0.3) / 0.4;
-    return landY + (sunk - landY) * t * t * (3 - 2 * t);
+    return waterShoreAdjust(this, x, z, dem);
   }
 
   /** v1.3.6: on the asphalt of a ground road (half-width + 0.5 m)? */
-  private onGroundRoad(x: number, z: number): boolean {
+  onGroundRoad(x: number, z: number): boolean {
     const n = this.roadIndex.nearest(x, z, 14, (l) => l.structure === 'ground');
     if (!n) return false;
     const half = (n.line.width ?? 6) * 0.5 + 0.5 + (n.line.spec ? Math.max(...n.line.spec.extent) : 0);
@@ -411,52 +379,13 @@ export class TileManager {
   }
 
   /** v1.3.6: is the lake / sea plane drawn here? */
-  private planeShown(): boolean {
+  planeShown(): boolean {
     return this.water.mesh.visible && this.seaRel > -1e5;
   }
 
   /** Lake / sea / OSM water under (x, z) → wading height, else null. */
   waterInfo(x: number, z: number, groundY?: number): WaterInfo | null {
-    if (!Number.isFinite(x) || !Number.isFinite(z)) return null;
-    if (this.onGroundRoad(x, z)) return null;
-    if (this.waterMap.size) {
-      const s = this.waterMap.sample(x, z, this.areaTmp);
-      if (s.water > 0.5) {
-        const g = groundY ?? this.groundHeight(x, z);
-        let surf = Number.isFinite(s.level) ? s.level : g + 0.6;
-        // v1.3.6 P2-3: a river mouth sunk to the lake reads as the lake — and
-        // only where the drawn ground really is under the plane (the 4.7 m
-        // near-ring mesh rounds the sunk bank up: Humber +58 cm drawn land)
-        if (this.planeShown() && g < this.seaRel) {
-          const d = this.drawnAt(x, z);
-          if (!Number.isFinite(s.level) && Number.isFinite(d) && d >= this.seaRel - 0.05) return null;
-          surf = Math.max(surf, this.seaRel);
-        }
-        return { y: Math.max(g, surf - WATER_WADE_M), surface: surf };
-      }
-    }
-    if (this.seaRel < -1e5) return null;
-    // v1.3.6 P2-1: inside the near ring the lake is wherever the drawn ground
-    // is under the drawn plane — physics and pixels can no longer disagree
-    // (1.3.5 QA: ~800 cells/site looked wet but were dry, and the reverse).
-    if (this.planeShown()) {
-      const drawn = this.drawnAt(x, z);
-      const g = groundY ?? this.groundHeight(x, z);
-      if (Number.isFinite(drawn)) {
-        if (drawn >= this.seaRel - 0.05) return null;
-        return { y: Math.max(this.seaRel - WATER_WADE_M, Math.max(drawn, Math.min(g, this.seaRel))), surface: this.seaRel };
-      }
-      // beyond the near ring: what the near ring will draw there ≈ the ground
-      if (g >= this.seaRel - 0.05) return null;
-      return { y: Math.max(this.seaRel - WATER_WADE_M, g), surface: this.seaRel };
-    }
-    if (!this.isWaterLocal(x, z)) return null;
-    // v1.3.5 P2-1: the 2.5 m mask / DEM can call a cell wet where the 6.25 m
-    // mesh is still visibly land (shore band) — the car then sat ~0.8 m into
-    // the drawn ground. Ride on what is drawn: visibly dry → not water.
-    const vis = this.visibleGround(x, z, groundY ?? this.groundHeight(x, z));
-    if (vis >= this.seaRel - 0.05) return null;
-    return { y: Math.max(this.seaRel - WATER_WADE_M, vis), surface: this.seaRel };
+    return waterGetInfo(this, x, z, groundY);
   }
 
   /**
@@ -464,7 +393,7 @@ export class TileManager {
    * coarser rings are not used: they only matter far from the car and get
    * replaced by the near ring before the car can get there.
    */
-  private drawnAt(x: number, z: number): number {
+  drawnAt(x: number, z: number): number {
     return this.rings[0]?.sampleHeight(x, z) ?? Number.NaN;
   }
 
@@ -473,7 +402,7 @@ export class TileManager {
    * above groundHeight (triangle interpolation over sunk 2.5 m cells): use the
    * higher of the two there so wheels don't sink into visible terrain.
    */
-  private visibleGround(x: number, z: number, g: number): number {
+  visibleGround(x: number, z: number, g: number): number {
     if (this.seaRel < -1e5 || g > this.seaRel + 0.5) return g;
     const m = this.rings[0]?.sampleHeight(x, z) ?? Number.NaN;
     return Number.isFinite(m) && m > g ? m : g;
@@ -579,7 +508,7 @@ export class TileManager {
     return this.waterMap.sample(x, z, this.areaTmp).water;
   }
 
-  private demHeightLocal(x: number, z: number): number {
+  demHeightLocal(x: number, z: number): number {
     const ll = this.origin.toLatLon(x, z);
     return this.demHeight(ll.lat, ll.lon);
   }
@@ -1676,85 +1605,7 @@ export class TileManager {
     entry: TileEntry,
     heightAt: (lat: number, lon: number) => number,
   ): Promise<void> {
-    if (entry.cancelled || this.disposed) return;
-    this.usedOfflineFallback = true;
-    entry.usedFallback = true;
-    const ways = this.maskWaysAgainstWater(this.makeGridWaysForTile(entry.tx, entry.ty));
-    entry.ways = ways;
-    entry.buildings = [];
-    // Offline tiles have no OSM footprints — seed block-fill buildings
-    entry.fillCount = 160;
-    entry.fillSeed = entry.tx * 997 + entry.ty * 131 + 7;
-    const before = this.provisionalSamples;
-    void heightAt;
-    // P3: yields between ways so a 5×5 offline grid doesn't stall the frame
-    const fixed = ways.map((w) => (w.tags.surface ? w : { ...w, tags: { ...w.tags, surface: 'asphalt' } }));
-    const { group, centerlines } = await this.builder.buildWaysAsync(fixed, this.profileEnv());
-    if (entry.cancelled || this.disposed) {
-      disposeGroup(group);
-      return;
-    }
-    entry.centerlines = centerlines;
-    this.roadIndex.add(centerlines);
-    entry.group.add(group);
-    const fill = this.buildings.buildFillers(centerlines, this.origin, this.groundAtFn(), {
-      maxCount: entry.fillCount,
-      seed: entry.fillSeed,
-    });
-    entry.group.add(fill);
-    this.collectFootprints(entry);
-    entry.provisional = this.provisionalSamples > before;
-    this.scene.add(entry.group);
-    this.rebuildCenterlineIndex();
-  }
-
-  private makeGridWaysForTile(tx: number, ty: number): OsmWay[] {
-    const b = tileBounds(tx, ty);
-    const ways: OsmWay[] = [];
-    let id = 900000 + ((tx % 2000) + 2000) * 100 + ((ty % 2000) + 2000);
-    // Short city-block segments (~80–110 m) — never one mega-span across the tile.
-    // Mix primary/secondary/residential so lane dashes + curbs are exercised.
-    const blocks = 6;
-    const lats: number[] = [];
-    const lons: number[] = [];
-    for (let i = 0; i <= blocks; i++) {
-      const u = i / blocks;
-      lats.push(b.south + (b.north - b.south) * u);
-      lons.push(b.west + (b.east - b.west) * u);
-    }
-    const EW_NAMES = ['Fallback Ave', 'Grid Blvd', 'Offline St', 'Ribbon Rd', 'Curb Way', 'Lane Ct', 'Mark Dr'];
-    const NS_NAMES = ['North Grid', 'Center Ave', 'South Park', 'West Line', 'East Row', 'Block St', 'Plaza Rd'];
-    for (let i = 0; i <= blocks; i++) {
-      // Every 3rd E–W is primary (wider, lanes+curbs); else secondary / residential
-      const highwayEw =
-        i === Math.floor(blocks / 2) ? 'primary' : i % 3 === 0 ? 'secondary' : 'residential';
-      const nameEw = EW_NAMES[i % EW_NAMES.length];
-      for (let j = 0; j < blocks; j++) {
-        ways.push({
-          id: id++,
-          tags: { highway: highwayEw, surface: 'asphalt', name: nameEw },
-          geometry: [
-            { lat: lats[i], lon: lons[j] },
-            { lat: lats[i], lon: lons[j + 1] },
-          ],
-        });
-        const highwayNs =
-          i === Math.floor(blocks / 2) ? 'secondary' : i % 2 === 0 ? 'residential' : 'tertiary';
-        ways.push({
-          id: id++,
-          tags: {
-            highway: highwayNs,
-            surface: 'asphalt',
-            name: NS_NAMES[i % NS_NAMES.length],
-          },
-          geometry: [
-            { lat: lats[j], lon: lons[i] },
-            { lat: lats[j + 1], lon: lons[i] },
-          ],
-        });
-      }
-    }
-    return ways;
+    return fbApplyTileFallback(this, entry, heightAt);
   }
 
   /** Rebuild one terrain ring around (x, z) (snapped), time-sliced. */
@@ -1854,7 +1705,7 @@ export class TileManager {
   }
 
   /** DEM class for the shore mask (fine z14, z12 stand-in; 3 = no DEM yet). */
-  private shoreClass = (x: number, z: number): ShoreClass => {
+  shoreClass = (x: number, z: number): ShoreClass => {
     const ll = this.origin.toLatLon(x, z);
     let v = this.elevation.sampleRelative(ll.lat, ll.lon);
     if (v === null) {
@@ -1866,92 +1717,8 @@ export class TileManager {
     return d < LAKE_FLAT_M ? 1 : d < LAKE_NOISE_M ? 2 : 0;
   };
 
-  /** v1.3.5: bundled OSM outline when the whole shore window is inside its coverage. */
-  private bundledLinesFor(cx: number, cz: number): ShoreLines | null {
-    const b = this.bundled;
-    if (!b) return null;
-    const a = this.origin.toLatLon(cx - SHORE_HALF_M, cz - SHORE_HALF_M);
-    const c = this.origin.toLatLon(cx + SHORE_HALF_M, cz + SHORE_HALF_M);
-    if (!bundledCovers(b, Math.min(a.lat, c.lat), Math.min(a.lon, c.lon), Math.max(a.lat, c.lat), Math.max(a.lon, c.lon))) {
-      return null;
-    }
-    if (!this.bundledLines) this.bundledLines = bundledShoreLines(b, (lat, lon) => this.origin.toLocal(lat, lon));
-    return this.bundledLines;
-  }
-
-  private shoreLinesFor(cx: number, cz: number): ShoreLines | null {
-    const c = this.shoreLines;
-    if (!c) return null;
-    if (cx - SHORE_HALF_M < c.minX || cx + SHORE_HALF_M > c.maxX || cz - SHORE_HALF_M < c.minZ || cz + SHORE_HALF_M > c.maxZ) {
-      return null;
-    }
-    return c.lines;
-  }
-
-  /** (Re)build the near-camera shore mask around (px, pz); fetch OSM shore lines in the background. */
   private async refreshShore(px: number, pz: number): Promise<void> {
-    if (!this.lakeMode || this.shore.building || this.disposed) return;
-    this.shore.building = true;
-    this.shoreStale = false;
-    try {
-      const cx = Math.round(px / 25) * 25;
-      const cz = Math.round(pz / 25) * 25;
-      const a = this.origin.toLatLon(cx - SHORE_HALF_M, cz - SHORE_HALF_M);
-      const b = this.origin.toLatLon(cx + SHORE_HALF_M, cz + SHORE_HALF_M);
-      await this.elevation.preloadArea(
-        Math.min(a.lat, b.lat),
-        Math.min(a.lon, b.lon),
-        Math.max(a.lat, b.lat),
-        Math.max(a.lon, b.lon),
-        6_000,
-      );
-      if (this.disposed) return;
-      const bundled = this.bundledLinesFor(cx, cz);
-      const lines = bundled ?? this.shoreLinesFor(cx, cz);
-      this.shoreClassProv = false;
-      const built = await this.shore.build(cx, cz, this.shoreClass, lines, () => this.disposed);
-      if (built) {
-        this.shoreProvisional = bundled ? false : this.shoreClassProv;
-        this.shoreSource = bundled ? 'bundled' : this.shore.osm ? 'overpass' : 'dem';
-      }
-      if (!lines && !this.forceOffline) void this.fetchShoreLines(cx, cz);
-    } finally {
-      this.shore.building = false;
-    }
-  }
-
-  private async fetchShoreLines(cx: number, cz: number): Promise<void> {
-    if (this.shoreFetching || this.disposed || performance.now() < this.shoreFetchRetryAt) return;
-    this.shoreFetching = true;
-    const r = SHORE_HALF_M + SHORE_FETCH_PAD_M;
-    const a = this.origin.toLatLon(cx - r, cz - r);
-    const b = this.origin.toLatLon(cx + r, cz + r);
-    const gen = this.fetchGen;
-    try {
-      const res = await this.client.fetchShore(
-        Math.min(a.lat, b.lat),
-        Math.min(a.lon, b.lon),
-        Math.max(a.lat, b.lat),
-        Math.max(a.lon, b.lon),
-        gen,
-      );
-      if (this.disposed || gen !== this.fetchGen) return;
-      const loc = (g: OsmNode[]) => g.map((n) => this.origin.toLocal(n.lat, n.lon));
-      this.shoreLines = {
-        minX: cx - r,
-        minZ: cz - r,
-        maxX: cx + r,
-        maxZ: cz + r,
-        lines: { barriers: res.barriers.map(loc), landAreas: res.landAreas.map(loc), landLines: res.landLines.map(loc) },
-      };
-      this.shoreStale = true;
-      this.emitStatus(`OSM shoreline: ${res.barriers.length} water edges, ${res.landAreas.length + res.landLines.length} piers`);
-    } catch {
-      // Overpass down: keep the DEM mask, try again later
-      this.shoreFetchRetryAt = performance.now() + 30_000;
-    } finally {
-      this.shoreFetching = false;
-    }
+    return shoreRefresh(this, px, pz);
   }
 
   /** v1.5.0a: which DEM answered (`__nig.game.tiles.demInfo()`). */
@@ -1990,7 +1757,7 @@ export class TileManager {
    * OSM water) so no fallback road deck runs across open water; dry runs
    * shorter than 12 m are dropped.
    */
-  private maskWaysAgainstWater(ways: OsmWay[]): OsmWay[] {
+  maskWaysAgainstWater(ways: OsmWay[]): OsmWay[] {
     if (this.seaRel < -1e5 && !this.waterMap.size) return ways;
     const out: OsmWay[] = [];
     for (const w of ways) {
@@ -2046,108 +1813,19 @@ export class TileManager {
    * the ground is queued for a re-height (same path as late DEM tiles).
    */
   private checkGroundDrift(entry: TileEntry): void {
-    const tb = tileBounds(entry.tx, entry.ty);
-    const a = this.origin.toLocal(tb.south, tb.west);
-    const c = this.origin.toLocal(tb.north, tb.east);
-    const M = 80; // roads leave their tile bbox a little
-    const x0 = Math.min(a.x, c.x) - M, x1 = Math.max(a.x, c.x) + M;
-    const z0 = Math.min(a.z, c.z) - M, z1 = Math.max(a.z, c.z) + M;
-    this.driftBox(x0, x1, z0, z1, entry);
+    groundCheckDrift(this, entry);
   }
 
   private driftBox(x0: number, x1: number, z0: number, z1: number, skip: TileEntry | null): void {
-    if (this.disposed) return;
-    for (const t of this.tiles.values()) {
-      if (t === skip || t.loading || t.rebuilding || t.cancelled || t.key === 'fallback') continue;
-      let drift = false;
-      t.group.traverse((o) => {
-        if (drift) return;
-        const pr = o.userData.probes as Float32Array | undefined;
-        if (!pr) return;
-        for (let i = 0; i < pr.length; i += 3) {
-          if (pr[i] < x0 || pr[i] > x1 || pr[i + 1] < z0 || pr[i + 1] > z1) continue;
-          if (pr[i + 2] - this.groundHeight(pr[i], pr[i + 1]) > 0.3) {
-            drift = true;
-            return;
-          }
-        }
-      });
-      if (drift && t.reheights < MAX_REHEIGHTS) {
-        t.provisional = true;
-        this.demDirty = true;
-      }
-    }
+    groundDriftBox(this, x0, x1, z0, z1, skip);
   }
 
-  private collectFootprints(entry: TileEntry): void {
-    const fps: Footprint[] = [];
-    entry.group.traverse((o) => {
-      const f = o.userData.footprints as Footprint[] | undefined;
-      if (f) fps.push(...f);
-    });
-    entry.footprints = fps;
+  collectFootprints(entry: TileEntry): void {
+    groundCollectFootprints(entry);
   }
 
-  /**
-   * v1.3.4 P2: building push-out. Returns the displacement + outward normal
-   * that moves a car of radius `r` at (x, z) out of the nearest solid
-   * footprint, or null. OSM buildings only collide off-road (some OSM
-   * footprints overlap carriageways); procedural fillers always do.
-   */
   pushOutOfBuildings(x: number, z: number, r: number, onRoad: boolean, carY?: number): { dx: number; dz: number; nx: number; nz: number } | null {
-    const ll = this.origin.toLatLon(x, z);
-    const { tx, ty } = latLonToTile(ll.lat, ll.lon);
-    let best: { dx: number; dz: number; nx: number; nz: number; d: number } | null = null;
-    for (const e of this.tiles.values()) {
-      if (e.key !== 'fallback' && Math.max(Math.abs(e.tx - tx), Math.abs(e.ty - ty)) > 1) continue;
-      if (!e.footprints) continue;
-      for (const f of e.footprints) {
-        if (x < f.minX - r || x > f.maxX + r || z < f.minZ - r || z > f.maxZ + r) continue;
-        if (onRoad && !f.always) continue;
-        if (f.y !== undefined && carY !== undefined && Math.abs(carY - f.y) > 2.2) continue;
-        const pts = f.pts;
-        let inside = false;
-        let qd = Infinity;
-        let qx = 0;
-        let qz = 0;
-        for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
-          const a = pts[j];
-          const b = pts[i];
-          if ((b.z > z) !== (a.z > z) && x < ((a.x - b.x) * (z - b.z)) / (a.z - b.z) + b.x) inside = !inside;
-          const abx = b.x - a.x;
-          const abz = b.z - a.z;
-          const l2 = abx * abx + abz * abz;
-          let t = l2 > 1e-9 ? ((x - a.x) * abx + (z - a.z) * abz) / l2 : 0;
-          t = t < 0 ? 0 : t > 1 ? 1 : t;
-          const px = a.x + abx * t;
-          const pz = a.z + abz * t;
-          const d = (x - px) ** 2 + (z - pz) ** 2;
-          if (d < qd) {
-            qd = d;
-            qx = px;
-            qz = pz;
-          }
-        }
-        const dist = Math.sqrt(qd);
-        if (!inside && dist >= r) continue;
-        let nx: number;
-        let nz: number;
-        if (dist < 1e-4) {
-          nx = 1;
-          nz = 0;
-        } else if (inside) {
-          nx = (qx - x) / dist;
-          nz = (qz - z) / dist;
-        } else {
-          nx = (x - qx) / dist;
-          nz = (z - qz) / dist;
-        }
-        const push = inside ? dist + r : r - dist;
-        const cand = { dx: nx * push, dz: nz * push, nx, nz, d: push };
-        if (!best || cand.d > best.d) best = cand;
-      }
-    }
-    return best ? { dx: best.dx, dz: best.dz, nx: best.nx, nz: best.nz } : null;
+    return groundPushOutOfBuildings(this, x, z, r, onRoad, carY);
   }
 
   private heightAtFn(): (lat: number, lon: number) => number {
@@ -2158,7 +1836,7 @@ export class TileManager {
   }
 
   /** Carved ground by lat/lon — what buildings stand on. */
-  private groundAtFn(): (lat: number, lon: number) => number {
+  groundAtFn(): (lat: number, lon: number) => number {
     return (lat: number, lon: number) => {
       const p = this.origin.toLocal(lat, lon);
       const dem = this.applyWater(p.x, p.z, this.demHeight(lat, lon));
@@ -2167,7 +1845,7 @@ export class TileManager {
     };
   }
 
-  private profileEnv(): ProfileEnv {
+  profileEnv(): ProfileEnv {
     if (this.junctionRegistry.size > 200_000) this.junctionRegistry.clear();
     return {
       origin: this.origin,
@@ -2315,63 +1993,21 @@ export class TileManager {
   }
 
   private hasAnyRoads(): boolean {
-    return this.centerlines.length > 0;
+    return fbHasAnyRoads(this);
   }
 
   private buildFallbackGrid(): void {
-    if (this.fallbackBuilt || this.disposed) return;
-    this.fallbackBuilt = true;
-    this.usedOfflineFallback = true;
-    const { tx, ty } = latLonToTile(this.origin.lat, this.origin.lon);
-    const ways: OsmWay[] = [];
-    for (let dy = -1; dy <= 1; dy++) {
-      for (let dx = -1; dx <= 1; dx++) {
-        ways.push(...this.maskWaysAgainstWater(this.makeGridWaysForTile(tx + dx, ty + dy)));
-      }
-    }
-    const before = this.provisionalSamples;
-    const { group: roads, centerlines } = this.builder.buildWays(ways, this.profileEnv());
-    this.roadIndex.add(centerlines);
-    const fill = this.buildings.buildFillers(centerlines, this.origin, this.groundAtFn(), {
-      maxCount: 200,
-      seed: tx * 17 + ty * 31,
-    });
-    const group = new THREE.Group();
-    group.add(roads);
-    group.add(fill);
-    this.scene.add(group);
-    const fbEntry: TileEntry = {
-      key: 'fallback',
-      tx,
-      ty,
-      group,
-      loading: false,
-      centerlines,
-      wayIds: [],
-      buildingIds: [],
-      usedFallback: true,
-      cancelled: false,
-      ways,
-      buildings: [],
-      provisional: this.provisionalSamples > before,
-      rebuilding: false,
-      fillCount: 200,
-      fillSeed: tx * 17 + ty * 31,
-      reheights: 0,
-    };
-    this.collectFootprints(fbEntry);
-    this.tiles.set('fallback', fbEntry);
-    this.rebuildCenterlineIndex();
+    fbBuildFallbackGrid(this);
   }
 
-  private rebuildCenterlineIndex(): void {
+  rebuildCenterlineIndex(): void {
     this.centerlines = [];
     for (const tile of this.tiles.values()) {
       this.centerlines.push(...tile.centerlines);
     }
   }
 
-  private emitStatus(message: string): void {
+  emitStatus(message: string): void {
     let loading = 0;
     let loaded = 0;
     for (const t of this.tiles.values()) {
@@ -2431,7 +2067,7 @@ export class TileManager {
 
 
 
-function disposeGroup(obj: THREE.Object3D): void {
+export function disposeGroup(obj: THREE.Object3D): void {
   obj.traverse((o) => {
     if (o instanceof THREE.Mesh) o.geometry.dispose();
   });
@@ -2456,15 +2092,6 @@ function areaClass(t: Record<string, string>): AreaClass | null {
     return 'park';
   return null;
 }
-
-/**
- * Great Lakes: Terrarium stores them as flat surfaces at their mean level, so
- * a lake-level water plane + sinking that flat surface draws them as water
- * (OSM's Lake Ontario multipolygon is far too big to fetch per tile).
- */
-const LAKE_FLAT_M = 0.35;
-const LAKE_NOISE_M = 1.4;
-const LAKE_PROBE_R = [45, 110];
 
 const GREAT_LAKES = [
   { name: 'Ontario', s: 43.15, w: -79.95, n: 44.3, e: -76.0, level: 74.8 },
