@@ -364,7 +364,7 @@ export class HUD {
   }
 
   setGuidance(text: string, distToNextM: number, remainingM: number, etaS: number): void {
-    const fmt = (m: number) => m < 1000 ? `${m} m` : `${(m / 1000).toFixed(1)} km`;
+    const fmt = (m: number) => m < 1000 ? `${Math.round(m)} m` : `${(m / 1000).toFixed(1)} km`;
     this.guideEl.textContent = `${text} in ${fmt(distToNextM)} · ${fmt(remainingM)} left · ETA ${Math.round(etaS / 60)} min`;
     this.guideEl.hidden = false;
   }
